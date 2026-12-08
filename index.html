@@ -94,7 +94,7 @@ th{font-size:12px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;wh
 <div class="card" id="bud" hidden></div>
 </section>
 </main>
-<p class="note">Teaching model of a Piper PA-23 Apache. Speeds, weights, climb rates and drag-demo figures come from the N1231P checklist and MeCOMM slides and the 1958 PA-23-160 Owner's Handbook. N164YF is drawn with the Geronimo conversion: 180 hp engines, long nose, squared fin and tip tanks. How far each factor moves Vmc is an estimate that shows direction and rough size; it is not performance data. Sideslip and climb angles are drawn larger than life. Speeds are in mph, as in the Apache handbook. Always use the POH for your specific airplane.</p>
+<p class="note">Teaching model of a Piper PA-23 Apache. Speeds, weights, climb rates and drag-demo figures come from the N1231P checklist and MeCOMM slides and the 1958 PA-23-160 Owner's Handbook. N164YF is drawn with the Geronimo conversion: 180 hp engines, long nose and squared fin. How far each factor moves Vmc is an estimate that shows direction and rough size; it is not performance data. Sideslip and climb angles are drawn larger than life. Speeds are in mph, as in the Apache handbook. Always use the POH for your specific airplane.</p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -472,8 +472,6 @@ const WROOT=[];const wings=[1,-1].map(s=>{const G=new THREE.Group();G.scale.z=s;
  const full=(a,b)=>Dg.add(mk(piece([ws(a),ws(b)]),M.paint)),cut=(a,b)=>Dg.add(mk(piece([ws(a,{ub:HU}),ws(b,{ub:HU})]),M.paint));
  full(0,.62);WROOT.push(Dg.children[Dg.children.length-1]);cut(.62,1.55);full(1.55,2.35);cut(2.35,5.4);
  Dg.add(mk(piece([ws(5.4),ws(5.5,{t:.14})]),M.red));
- {const tk=mk(new THREE.LatheGeometry([[0,-1.25],[.05,-1.2],[.12,-1],[.17,-.6],[.19,-.1],[.19,.4],[.16,.8],[.1,1.05],[.03,1.18],[0,1.2]].map(q=>new THREE.Vector2(q[0],q[1])),28),M.paint);tk.rotation.z=-PI/2;tk.position.set(LE-.8,.02,5.62);Dg.add(tk);
-  const st=mk(new THREE.CylinderGeometry(.192,.192,.5,28,1,true),M.red);st.rotation.z=-PI/2;st.position.set(LE-.75,.02,5.62);Dg.add(st);const fc=mk(new THREE.CylinderGeometry(.03,.03,.02,14),std(0xc9ced4,.4,.8));fc.position.set(LE-.5,.21,5.62);Dg.add(fc);}
  const sf=(a,b,m)=>hingeX(Dg,HX,HY,piece([ws(a,{ua:HU}),ws(b,{ua:HU})],8),m);
  return{Dg,fi:sf(.63,1.54,M.flap),fo:sf(2.36,3.3,M.flap),ail:sf(3.31,5.39,M.ail)};});
 /* horizontal tail */
@@ -677,7 +675,7 @@ const taillamp=pos=>{const G=new THREE.Group();G.position.set(...pos);P.add(G);
  const b=lp(new THREE.Mesh(new THREE.SphereGeometry(.008,20,14),bulbM()),G);b.position.x=-.011;
  fx('tail',14,9,lit(lens,b,glow(0xffffff,[-.014,0,0],G),0xffffff,.4));};
 const beam=(G,len,rad,tilt,op)=>{const B=new THREE.Group();B.rotation.z=tilt;G.add(B);const ms=[[rad,op],[rad*.42,op*1.5]].map(q=>{const m=new THREE.Mesh(new THREE.ConeGeometry(q[0],len,56,1,true),new THREE.MeshBasicMaterial({map:BT,color:lin(0xfff1c8),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.rotation.z=PI/2;m.position.x=len/2;m.userData.o=q[1];B.add(m);return m;});return l=>{B.visible=l>.01;ms.forEach(m=>m.material.opacity=m.userData.o*l);};};
- [0,1].forEach(i=>{const g=wings[i].Dg;navlamp(i?'navL':'navR',i?0xe81010:0x0fd45a,i?0xffd8cc:0xd8ffe4,[LE-.45,.02,5.812],g);strobe([LE-1.1,.02,5.802],g);});
+ [0,1].forEach(i=>{const g=wings[i].Dg;navlamp(i?'navL':'navR',i?0xe81010:0x0fd45a,i?0xffd8cc:0xd8ffe4,[LE-.45,.02,5.5],g);strobe([LE-1.0,.02,5.5],g);});
  beacon([-5.2,1.975,0]);taillamp([-5.515,.2,0]);
  /* landing light: sealed beam with a polished reflector in the nose */
  {const G=new THREE.Group();G.position.set(3.19,-.215,0);G.scale.setScalar(1.7);P.add(G);const pr=[];for(let i=0;i<=14;i++){const r=.004+.036*i/14;pr.push([r,.024*(r/.04)**2]);}lathe('lamps',0xf4f6f8,pr,'x',[0,0,0],G,CHR);cyl('lamps',0x30343a,.012,.012,'x',[-.004,0,0],G);tor('lamps',0xc9cfd6,.0405,.0045,'x',[.024,0,0],G,CHR);
@@ -1036,7 +1034,7 @@ const CABL=[];{const W=2048,H=848,c=cvs(W*2,H*2),x=c.getContext('2d');x.scale(2,
  [.16,.25].forEach(z=>{scyl('eamm',0x16181b,.04,.02,'x',[1.03,.3,z]);scyl('eamm',0xf2f4f6,.033,.022,'x',[1.03,.3,z]);});
  {const BP=[1.04,-.14,.36],pw=()=>on(),ld=(id,pts,k)=>KS.line(id,0xf2c230,[BP].concat(pts),SYS,()=>pw()&&(typeof k==='function'?k():S[k])?1:0,{flow:1,r:.006,smooth:.05,bead:0xffffff,bs:1.3});
   ld('elit',[[1.3,-.5,.3],[2.2,-.45,.2],[3.0,-.28,.05],[3.18,-.21,0]],'ll');
-  [1,-1].forEach(sd=>ld('elit',[[.8,-.45,sd*.5],[.62,WY+.06,sd*1.2],[.62,WY+.3,sd*4],[LE-.4,WY+.5,sd*5.75]],()=>S.nv||S.st));
+  [1,-1].forEach(sd=>ld('elit',[[.8,-.45,sd*.5],[.62,WY+.06,sd*1.2],[.62,WY+.3,sd*4],[LE-.4,WY+.5,sd*5.48]],()=>S.nv||S.st));
   ld('elit',[[.4,-.6,.25],[-2.5,-.4,.1],[-4.8,.1,.02],[-5.5,.2,0]],'nv');ld('elit',[[.4,-.62,.2],[-2.5,-.42,.06],[-4.6,.2,0],[-4.95,1.2,0],[-5.1,1.97,0]],'bc');
   [1,-1].forEach(sd=>ld('eload',[[.85,-.5,sd*.5],[.7,-.5,sd*1.4],[.82,-.54,sd*YE-.12]],sd<0?'epl':'epr'));
   ld('eload',[[.8,-.48,-.5],[.5,WY+.04,-1.3],[.5,WY+.27,-3.6],[LE-.3,WY+.26,-3.9]],'ph');ld('eload',[[1.4,-.5,.25],[2.0,-.3,.2],[2.3,-.1,.1]],()=>S.hfv&&(S.heat==='low'||S.heat==='high'));
