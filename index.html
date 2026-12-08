@@ -205,7 +205,7 @@ TOPICS.push(
 ['prop','Propeller blades',['sys'],`Hartzell two-blade, constant-speed, full-feathering propellers. Each blade turns in the hub to change its angle. Low pitch, a fine angle, lets the engine turn fast for takeoff. High pitch takes a bigger bite at cruise. Feathered, the blades stand edge-on to the airflow, stop turning and make very little drag.`,{sub:['prop']}],
 ['gov','Governor',['sys'],`The governor is driven by the engine and runs on engine oil. The real unit is the small blue one on the accessory case. The see-through copy above the engine is enlarged about four times so you can watch it work. A gear pump inside boosts engine oil to roughly 300 psi, and a relief valve sends whatever the propeller does not need back round to the pump inlet. Spinning flyweights push up against a speeder spring whose force you set with the propeller lever. Between them they position the pilot valve. Pushed down, its land uncovers the port and boosted oil goes to the hub. Lifted, the same port opens to drain and oil comes back out of the hub. Centred, the land covers the port and the oil in the hub is trapped.`,{sub:['prop'],cam:[[1.8,.42,3.25],[1.12,.14,1.95]]}],
 ['pline','Oil path',['sys'],`Follow the white beads. Orange line: engine oil rising from the crankcase to the governor pump. Small loop: the relief valve returning surplus pump oil. The long line runs from the pilot valve to the nose of the crankcase and forward through the hollow crankshaft into the hub. It turns red while boosted oil is flowing into the hub and the blades are going to low pitch. It turns blue while the spring and nitrogen charge are pushing oil back out and the blades are going to high pitch, and that oil leaves by the blue drain line to the crankcase. It is grey when the pilot valve has the oil trapped and the blade angle is holding. Pull the throttle back, or move the propeller lever, and watch which way the beads run.`,{sub:['prop'],cam:[[2.25,.5,4.25],[1.5,0,1.95]]}],
-['dome','Hub, piston and nitrogen charge',['sys'],`Inside the hub a piston is joined by a rod to a fork, and the fork carries a pin on the butt of each blade. When the piston slides, the pins swing and both blades turn together. Governor oil pressure on one side, helped by aerodynamic forces, drives the blades toward low pitch. A spring and a dry nitrogen charge on the other side drive them toward feather. Lose oil pressure for any reason, engine failure, governor failure, a broken line, or pulling the propeller lever fully aft, and the spring and nitrogen feather the propeller. Centrifugal latches stop that happening at a normal shutdown below about 800 RPM, so a propeller can only be feathered while it is still turning.`,{sub:['prop']}],
+['dome','Hub, piston and nitrogen charge',['sys'],`Inside the hub a piston is joined by a rod to a fork, and the fork carries a pin on the butt of each blade. When the piston slides, the pins swing and both blades turn together. Governor oil pressure on one side, helped by aerodynamic forces, drives the blades toward low pitch. A spring and a dry nitrogen charge on the other side drive them toward feather. Lose oil pressure for any reason, engine failure, governor failure, a broken line, or pulling the propeller lever fully aft, and the spring and nitrogen feather the propeller. Centrifugal latches stop that happening at a normal shutdown below about 800 RPM, so a propeller can only be feathered while it is still turning: watch the two green latches move in as RPM falls. Brass rings in the cylinder are the low-pitch and feather stops.`,{sub:['prop']}],
 ['hres','Reservoir and powerpack',['sys'],`Fluid from the reservoir goes to the pump and returns from the powerpack under the panel. The powerpack holds the gear and flap selector valves and sends pressure to the gear first, then to the flaps. The pressure gauge reads zero except while something is moving, when it spikes to about 1,200 psi as the actuators reach the end of their travel.`,{sub:['hyd']}],
 ['hsel','Gear and flap selectors',['sys'],`Two levers on the face of the pedestal under the engine controls: the gear knob is shaped like a wheel and the flap knob like an airfoil. Move one out of the centre Off position and the unit sends pressure to that side of the cylinders. When the gear or flaps reach the end of their travel, the pressure rises and pushes the lever back to Off by itself. In Off the fluid simply circulates from the pump through the unit and back, and the cylinders and their lines are shut off from the supply, so a leak out there cannot drain the whole system. The handle snapping back is a secondary sign that the job is done; the gear lights and flap indicator are the primary ones. Gear travel takes 10 to 12 seconds and flaps about 4. A latch above the gear lever must be moved before it can be raised.`,{sub:['hyd','cab']}],
 ['hand','Hand pump',['sys'],`The red handle between the selectors. Pull it out and pump: it draws from the bottom of the reservoir and pressurises the powerpack when the engine pump cannot. Allow 40 or more strokes for the gear and 15 or more for the flaps. Stop the left engine in the controls, select the gear and try it.`,{sub:['hyd']}],
@@ -236,7 +236,7 @@ TOPICS.push(
 ['cseat','Seats and cabin',['sys'],`Four seats. The pilot flies from the left, where the only toe brakes are. The fuel selector panel is on the floor between the front seats, the heater switch is under the left control wheel, and the cabin door is on the right side.`,{sub:['cab']}],
 ['cquad','Quadrant and gear lights',['sys'],`On N164YF the throttle knobs are black, the propeller knobs blue and the mixture knobs red, left engine on the left of each pair. Below them are the gear and flap selectors and three green lights, one for each gear leg locked down.`,{sub:['cab']}],
 ['ppit','Pitot-static mast',['sys'],`A blade-shaped mast under the left wing, outboard of the propeller wash. The opening in the front is the pitot tube and the port on the bottom is the static source. Check both openings and the drain hole on every preflight, and remove the cover.`,{sub:['pit']}],
-['pline','Pitot line',['sys'],`Carries ram pressure from the mast, through the wing, to the airspeed indicator only. Ram pressure is static pressure plus the pressure from moving through the air; the indicator subtracts the static part to show airspeed.`,{sub:['pit']}],
+['ptline','Pitot line',['sys'],`Carries ram pressure from the mast, through the wing, to the airspeed indicator only. Ram pressure is static pressure plus the pressure from moving through the air; the indicator subtracts the static part to show airspeed.`,{sub:['pit']}],
 ['sline','Static line',['sys'],`Carries outside air pressure to all three instruments. If it is blocked the altimeter freezes, the vertical speed indicator reads zero, and the airspeed indicator reads low as you climb and high as you descend. Check your airplane for an alternate static source; if there is none, breaking the glass of the vertical speed indicator is the last-resort way to let cabin air into the system.`,{sub:['pit']}],
 ['pasi','Airspeed indicator',['sys'],`The only instrument that uses both lines. A diaphragm inside takes ram pressure from the pitot line, and the case around it takes static pressure. The difference moves the needle.`,{sub:['pit']}],
 ['palt','Altimeter',['sys'],`An aneroid barometer: sealed wafers expand as the static pressure in the case falls with altitude. The setting knob corrects for the local barometric pressure.`,{sub:['pit']}],
@@ -691,33 +691,50 @@ const flow=(sub,pts,col,on,sp,n,par,sc)=>{const cv=crv(pts),bd=[];for(let i=0;i<
 const G={rpm:2400,beta:20,valve:0,state:'on',q:0,sup:1,fth:false},H={g:0,f:0,n:0},CAL=[];
 /* governor cutaway, drawn about four times real size on a pedestal above the engine so the inside can be seen */
 const GOVS=[],STG=[],stag=(txt,obj,dy,dx,sub)=>{const el=tag();el.textContent=txt;STG.push({el,obj,dy:dy||0,dx:dx||0,sub:sub||'prop'});};
+const coilG=(r,L,turns,wire,ax)=>{class Hx extends THREE.Curve{getPoint(u,o=new THREE.Vector3()){const a=u*turns*2*PI;return ax==='x'?o.set(u*L,Math.cos(a)*r,Math.sin(a)*r):o.set(Math.cos(a)*r,u*L,Math.sin(a)*r);}}return new THREE.TubeGeometry(new Hx(),turns*30,wire,10,false);},
+ gearG=(n,ro,ri,th,bore,ax)=>{const sh=new THREE.Shape(),N=n*8;for(let i=0;i<=N;i++){const a=i/N*2*PI,k=i%8,r=k===2||k===3||k===4?ro:k===1||k===5?(ro+ri)/2:ri;i?sh.lineTo(Math.cos(a)*r,Math.sin(a)*r):sh.moveTo(Math.cos(a)*r,Math.sin(a)*r);}if(bore){const h=new THREE.Path();h.absarc(0,0,bore,0,2*PI,true);sh.holes.push(h);}const g=new THREE.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false,curveSegments:4});g.translate(0,0,-th/2);if(ax!=='z')g.rotateX(PI/2);return g;};
 const govBuild=(s,y,z)=>{const gg=new THREE.Group();gg.position.set(1.12,y+.44,z);SYS.add(gg);
  const tm=(c,op)=>{const m=glow(std(c,.4,.2,{transparent:true,opacity:op,depthWrite:false}));part('gov').mats.push(m);return m;};
- const cy=(c,r,h,pos,par,sg,open)=>reg('gov',at(mk(new THREE.CylinderGeometry(r,r,h,sg||20,1,!!open),c.isMaterial?c:pm('gov',c)),pos),par||gg);
- const bx=(c,sz,pos,par)=>reg('gov',at(mk(new THREE.BoxGeometry(...sz),pm('gov',c)),pos),par||gg);
- const shell=cy(tm(0x8fb4e8,.14),.112,.42,[0,0,0],gg,28,true);cy(0x5a6068,.116,.012,[0,.216,0]);cy(0x5a6068,.116,.012,[0,-.216,0]);cy(0x8d949b,.022,.15,[0,-.29,0]);
- /* flyweights on the engine-driven carrier */
- const rot=new THREE.Group();gg.add(rot);const car=cy(0x8d949b,.066,.01,[0,.03,0],rot);
- const fw=[1,-1].map(d=>{const f=new THREE.Group();f.position.set(d*.062,.04,0);rot.add(f);bx(0x4a5058,[.014,.07,.022],[0,.035,0],f);reg('gov',at(mk(new THREE.SphereGeometry(.021,14,10),pm('gov',0x2a2e33)),[0,.075,0]),f);bx(0x4a5058,[.046,.01,.022],[-d*.023,0,0],f);return{f,d};});
- /* pilot valve: rod, head the flyweight toes lift, and two lands inside a ported sleeve */
- const pv=new THREE.Group();gg.add(pv);cy(0xd9dde2,.007,.24,[0,-.06,0],pv);cy(0xd9dde2,.03,.008,[0,.06,0],pv);const land=cy(0xf2c230,.0165,.018,[0,-.09,0],pv);cy(0xf2c230,.0165,.018,[0,-.15,0],pv);
- cy(tm(0x3b82f6,.55),.015,.042,[0,-.12,0],pv);const red=cy(tm(0xe5484d,.6),.015,1,[0,0,0]);cy(tm(0xffffff,.2),.019,.17,[0,-.105,0],gg,20,true);
- /* speeder spring and the seat the propeller lever moves */
- const st=new THREE.Group();gg.add(st);cy(0x3b82f6,.034,.01,[0,0,0],st);cy(0x3b82f6,.006,.1,[0,.05,0],st);
- const sr=[];for(let i=0;i<6;i++){const r=reg('gov',mk(new THREE.TorusGeometry(.022,.0045,6,18),pm('gov',0xb9c0c7)),gg);r.rotation.x=PI/2;sr.push(r);}
- const lev=new THREE.Group();lev.position.set(0,.24,0);gg.add(lev);bx(0x3b82f6,[.14,.014,.02],[.05,0,0],lev);
- /* gear pump and relief valve */
- const gears=[[-.039,1],[-.083,-1]].map(([yy,dir])=>{const g=new THREE.Group();g.position.set(-.07,yy,0);gg.add(g);const c=reg('gov',mk(new THREE.CylinderGeometry(.016,.016,.024,16),pm('gov',0xc98a2b)),g);c.rotation.x=PI/2;
-  for(let i=0;i<6;i++){const t=bx(0xc98a2b,[.012,.007,.024],[Math.cos(i*PI/3)*.019,Math.sin(i*PI/3)*.019,0],g);t.rotation.z=i*PI/3;}return{g,dir};});
- const pump=reg('gov',at(mk(new THREE.BoxGeometry(.064,.1,.03),tm(0x8d949b,.22)),[-.07,-.061,0]),gg);const rv=cy(0xf2c230,.012,.03,[-.072,-.061,.06]);rv.rotation.z=PI/2;
+ const ST={roughness:.2,metalness:.95},AL={roughness:.45,metalness:.6},BR={roughness:.3,metalness:.9},DK={roughness:.6,metalness:.3},M=(c,o)=>KS.pm('gov',c,o||AL),
+  add=(geo,mat,pos,par)=>reg('gov',at(mk(geo,mat),pos||[0,0,0]),par||gg),cyG=(r,h,sg,open,ts,tl)=>new THREE.CylinderGeometry(r,r,h,sg||32,1,!!open,ts||0,tl===undefined?2*PI:tl),
+  cy=(c,r,h,pos,par,o)=>add(cyG(r,h),c.isMaterial?c:M(c,o),pos,par);
+ /* casting with a wedge cut away on the outboard side; the cut faces are painted red as on a training cutaway */
+ const th0=(s>0?0:PI)+1.25,thL=2*PI-2.5,shell=add(cyG(.112,.42,56,true,th0,thL),M(0x9aa6b2));add(cyG(.098,.42,56,true,th0,thL),M(LH(0x48525e),{roughness:.7,metalness:.2}));
+ [th0,th0+thL].forEach(a=>{const f=add(new THREE.PlaneGeometry(.014,.42),M(0xc8102e,{roughness:.6,metalness:.1}),[Math.sin(a)*.105,0,Math.cos(a)*.105]);f.rotation.y=a-PI/2;});
+ [.21,-.21].forEach(yy=>{const r=add(new THREE.RingGeometry(.098,.112,56,1,th0-PI/2,thL),M(0xc8102e,{roughness:.6,metalness:.1}),[0,yy,0]);r.rotation.x=-PI/2;});
+ add(rbox(.27,.022,.27),M(0x8a96a2),[0,-.222,0]);add(new THREE.BoxGeometry(.265,.005,.265),M(0x3a2f25,DK),[0,-.236,0]);[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(q=>{KS.cyl('gov',0xd0d4d9,.007,.05,'y',[q[0]*.108,-.21,q[1]*.108],gg,ST);KS.nut('gov',0xd0d4d9,.014,.012,'y',[q[0]*.108,-.204,q[1]*.108],gg);});
+ cy(0x8a96a2,.03,.1,[0,-.29,0]);
+ /* engine-driven shaft: splined end below the pad, pump drive gear, ported sleeve and the flyweight head */
+ const rot=new THREE.Group();gg.add(rot);cy(0xd0d4d9,.019,.2,[0,-.3,0],rot,ST);add(gearG(14,.027,.021,.03),M(0xd0d4d9,ST),[0,-.375,0],rot);
+ add(gearG(9,.0265,.0185,.024,.008),M(0xc98a2b,BR),[0,-.19,0],rot);
+ const car=cy(0x8d949b,.07,.01,[0,.03,0],rot);cy(0x8d949b,.026,.03,[0,.012,0],rot);
+ const fwG=d=>{const Q=[[-.05,-.006],[-.05,.006],[-.009,.007],[-.009,.05],[-.014,.054],[-.014,.088],[-.008,.094],[.024,.094],[.03,.088],[.03,.058],[.024,.05],[.009,.05],[.009,-.006]],sh=new THREE.Shape();Q.forEach((q,i)=>i?sh.lineTo(q[0]*d,q[1]):sh.moveTo(q[0]*d,q[1]));const g=new THREE.ExtrudeGeometry(sh,{depth:.022,bevelEnabled:true,bevelThickness:.002,bevelSize:.002,bevelSegments:2});g.translate(0,0,-.011);return g;};
+ const fw=[1,-1].map(d=>{[-.018,.018].forEach(q=>add(new THREE.BoxGeometry(.016,.03,.006),M(0x8d949b),[d*.062,.045,q],rot));const f=new THREE.Group();f.position.set(d*.062,.04,0);rot.add(f);add(fwG(d),M(0x3a4047,{roughness:.35,metalness:.85}),[0,0,0],f);KS.cyl('gov',0xd4a017,.0045,.046,'z',[0,0,0],f,BR);return{f,d};});
+ /* pilot valve: polished stem, thrust bearing the flyweight toes lift, two lands in the ported sleeve */
+ const pv=new THREE.Group();gg.add(pv);cy(0xe3e6ea,.007,.24,[0,-.066,0],pv,ST);cy(0xd0d4d9,.03,.008,[0,.054,0],pv,ST);KS.tor('gov',0x23262a,.02,.004,'y',[0,.06,0],pv,DK);
+ const land=cy(0xd4a017,.0165,.018,[0,-.09,0],pv,BR);cy(0xd4a017,.0165,.018,[0,-.15,0],pv,BR);[-.09,-.15].forEach(yy=>KS.tor('gov',0x6b4d0c,.0166,.0012,'y',[0,yy,0],pv,BR));
+ cy(tm(0x3b82f6,.55),.015,.042,[0,-.12,0],pv);const red=cy(tm(0xe5484d,.6),.015,1,[0,0,0]);add(cyG(.0195,.17,24,true),tm(0xffffff,.22),[0,-.105,0]);
+ [[-.06,0xe5484d],[-.09,0x8d96a0],[-.12,0x3b82f6]].forEach(([yy,c])=>KS.tor('gov',c,.0205,.0028,'y',[0,yy,0],gg,{roughness:.4,metalness:.3}));
+ /* speeder spring, seat with rack, pinion on the control shaft and the arm the propeller cable pulls */
+ const st=new THREE.Group();gg.add(st);cy(0xd0d4d9,.033,.008,[0,0,0],st,ST);add(new THREE.BoxGeometry(.012,.1,.012),M(0x8d949b),[0,.054,0],st);for(let i=0;i<9;i++)add(new THREE.BoxGeometry(.006,.005,.012),M(0x6b7480),[.008,.012+i*.0105,0],st);
+ const spr=add(coilG(.022,.1,7,.0042),M(0xc9ced4,ST));
+ KS.tor('gov',0x8a96a2,.105,.007,'y',[0,.212,0],gg,AL);[-1,1].forEach(q=>add(rbox(.04,.06,.022),M(0x8a96a2),[.024,.235,q*.1]));
+ const lev=new THREE.Group();lev.position.set(.024,.24,0);gg.add(lev);KS.cyl('gov',0xd0d4d9,.006,.3,'z',[0,0,0],lev,ST);add(gearG(10,.0155,.011,.016,0,'z'),M(0xd4a017,BR),[0,0,0],lev);
+ add(rbox(.13,.016,.01),M(LH(0x2563eb),{roughness:.4,metalness:.3}),[.05,0,s*.145],lev);KS.cyl('gov',0xd0d4d9,.006,.02,'z',[.105,0,s*.145],lev,ST);KS.nut('gov',0xd0d4d9,.011,.008,'z',[0,0,s*.152],lev);
+ /* gear pump in the base, with the relief valve beside it */
+ const idl=new THREE.Group();idl.position.set(-.047,-.19,0);idl.rotation.y=PI/9;gg.add(idl);add(gearG(9,.0265,.0185,.024,.006),M(0xc98a2b,BR),[0,0,0],idl);KS.cyl('gov',0xd0d4d9,.006,.04,'y',[0,0,0],idl,ST);
+ const pump=add(cyG(.031,.03,32,true),tm(0xcfd6dd,.3),[0,-.19,0]);add(cyG(.031,.03,32,true),tm(0xcfd6dd,.3),[-.047,-.19,0]);
+ const rvx=-.088,rvy=-.118,rvz=s*.012;KS.cyl('gov',0xd4a017,.012,.012,'x',[rvx-.03,rvy,rvz],gg,BR);add(cyG(.011,.056,20,true),tm(0xffffff,.3),[rvx,rvy,rvz]).rotation.z=PI/2;
+ const ball=add(new THREE.SphereGeometry(.0085,16,12),M(0xe3e6ea,ST),[rvx+.018,rvy,rvz]),rsp=add(coilG(.0065,.03,5,.0016,'x'),M(0xc9ced4,ST),[rvx-.024,rvy,rvz]);
  /* oil passages */
- const SP=[[-.105,-.36,0],[-.105,-.2,0],[-.105,-.075,0],[-.095,-.061,0]],RP=[[-.04,-.061,.005],[-.04,-.061,.06],[-.105,-.061,.06],[-.105,-.061,.005]],DP=[[-.019,-.12,0],[-.045,-.14,0],[-.05,-.2,0],[-.05,-.36,0]],
+ const SP=[[-.03,-.37,-s*.034],[-.03,-.27,-s*.034],[-.026,-.19,-s*.032]],HP=[[-.024,-.19,s*.032],[-.05,-.165,s*.045],[-.066,-.118,s*.04],[-.06,-.075,s*.024],[-.02,-.06,0]],
+  RP=[[-.066,-.118,s*.04],[-.07,-.118,s*.012],[-.106,-.118,s*.012],[-.1,-.16,-s*.02],[-.04,-.19,-s*.036]],DP=[[-.02,-.12,0],[-.04,-.13,-s*.03],[-.08,-.2,-s*.05],[-.08,-.37,-s*.05]],
   LP=[[.019,-.09,0],[.08,-.09,0],[.125,-.14,0],[.3,-.33,0],[.335,-.37,0],[.37,-.425,0],[.43,-.44,0],[.6,-.44,0],[.78,-.44,0]];
- stubeP('pline',0xff9f1c,SP,.011,gg);stubeP('pline',0xe5484d,[[-.045,-.061,0],[-.032,-.061,0],[-.019,-.061,0]],.009,gg);stubeP('pline',0xe5484d,RP,.006,gg);stubeP('pline',0x3b82f6,DP,.009,gg);
- const lm=glow(std(0x9aa3ad,.5,.3));part('pline').mats.push(lm);reg('pline',mk(new THREE.TubeGeometry(crv(LP),LP.length*12,.013,8,false),lm),gg);
- flow('prop',SP,0xffffff,()=>G.sup,.9,4,gg,.55);flow('prop',RP,0xffffff,()=>G.sup&&G.q>-.5?1:0,1.3,4,gg,.35);flow('prop',DP,0xffffff,()=>G.q>.5?1:0,1,4,gg,.5);flow('prop',LP,0xffffff,()=>G.q<-.5?1:G.q>.5?-1:0,.45,14,gg,.75);
- GOVS.push({rot,fw,pv,red,land,st,sr,lev,gears,lm,i:s>0?0:1});
- if(s>0){const mid=new THREE.Object3D();mid.position.set(.24,-.26,0);gg.add(mid);stag('Governor cutaway, enlarged',shell,.27);stag('Flyweights',car,.07,-.2);stag('Pilot valve',land,0,.16);stag('Gear pump and relief valve',pump,-.03,-.24);stag('Oil line to the hub',mid,.05,.12);}};
+ stubeP('pline',0xff9f1c,SP,.011,gg);stubeP('pline',0xe5484d,HP,.009,gg);stubeP('pline',0xe5484d,RP,.006,gg);stubeP('pline',0x3b82f6,DP,.009,gg);
+ const lm=glow(std(0x9aa3ad,.5,.3));part('pline').mats.push(lm);reg('pline',mk(new THREE.TubeGeometry(crv(LP),LP.length*14,.013,12,false),lm),gg);
+ flow('prop',SP,0xffffff,()=>G.sup,.9,6,gg,.3);flow('prop',HP,0xffffff,()=>G.sup,1.1,6,gg,.26);flow('prop',RP,0xffffff,()=>G.sup&&G.q>-.5?1:0,1.2,6,gg,.2);flow('prop',DP,0xffffff,()=>G.q>.5?1:0,1,7,gg,.28);flow('prop',LP,0xffffff,()=>G.q<-.5?1:G.q>.5?-1:0,.4,26,gg,.5);
+ GOVS.push({rot,fw,pv,red,land,st,spr,lev,idl,ball,rsp,bx:rvx+.018,lm,i:s>0?0:1});
+ if(s>0){const mid=new THREE.Object3D();mid.position.set(.24,-.26,0);gg.add(mid);stag('Governor cutaway, enlarged',shell,.3);stag('Flyweights',car,.07,-.2);stag('Speeder spring',spr,.06,.2);stag('Pilot valve',land,0,.16);stag('Gear pump',pump,-.02,.2);stag('Relief valve',ball,.02,-.2);stag('Oil line to the hub',mid,.05,.12);}};
 /* engine: the crankcase, cylinders, ignition, induction and accessories are the 172 model's Lycoming, built once in each nacelle */
 const ENG=[],PADS=[],MCY=[];let CHT=0;
 function engBuild(side){const P=new THREE.Group();P.scale.setScalar(.82);P.position.set(-.072,YN+.041,side*YE);SYS.add(P);
@@ -848,15 +865,25 @@ const actuator=(id,p,len,r,dir,gear,k)=>{const b=KS.lathe(id,PURP,[[0,-len/2-.01
 [[0,1],[.05,-1]].forEach(([d,sg])=>KS.line('elev',0x3b82f6,[[1.2,-.5+d,sg*.03],[0,-.67+d,sg*.03],[-2.5,-.44+d,sg*.03],[-4.8,.12+d,sg*.02],[-5.14,.28+d,sg*.02]],SYS,()=>sg*(A.el||0)/25*.3,{pulleys:1,tb:1,r:.016}));
 /* propeller hub cutaway: turns with the propeller. Oil aft of the piston, spring and nitrogen ahead of it; the fork moves a pin on each blade butt */
 props.forEach((p,pi)=>{const g=p.g,tm=(c,o)=>{const m=glow(std(c,.4,.2,{transparent:true,opacity:o,depthWrite:false}));part('dome').mats.push(m);return m;},add=(m,par)=>reg('dome',m,par||g);
- const xc=(r,len,m,open)=>{const q=mk(new THREE.CylinderGeometry(r,r,len,28,1,!!open),m);q.rotation.z=PI/2;return q;};
- add(mk(new THREE.CylinderGeometry(.058,.058,.21,24),tm(0xd9dde2,.45)));add(at(xc(.07,.215,tm(0xd9dde2,.22),true),[.205,0,0]));add(at(xc(.07,.008,pm('dome',0x8d949b)),[.315,0,0]));add(at(xc(.07,.008,pm('dome',0x8d949b)),[.096,0,0]));
- add(at(mk(new THREE.CylinderGeometry(.008,.008,.03,10),pm('dome',0xf2c230)),[.325,.045,0])).rotation.z=PI/2;
- const oil=add(xc(.064,1,tm(0xe5484d,.6))),n2=add(xc(.064,1,tm(0xf2c230,.4))),pg=new THREE.Group();g.add(pg);
- const pis=add(at(xc(.066,.016,pm('dome',0x3a3f45)),[.2,0,0]),pg);add(at(xc(.011,.2,pm('dome',0xb9c0c7)),[.1,0,0]),pg);const fork=add(at(mk(new THREE.BoxGeometry(.014,.2,.15),pm('dome',0xff9f1c)),[0,0,0]),pg);
- const rings=[];for(let i=0;i<7;i++){const r=add(mk(new THREE.TorusGeometry(.046,.006,6,20),pm('dome',0xb9c0c7)));r.rotation.y=PI/2;rings.push(r);}
- let pin;p.bl.forEach(b=>{add(at(mk(new THREE.CylinderGeometry(.036,.036,.09,18),pm('dome',0x5a6068)),[0,.075,0]),b);pin=add(at(mk(new THREE.SphereGeometry(.016,12,10),pm('dome',0xff6a13)),[0,.085,-.055]),b);});
- p.hub={oil,n2,pg,rings};
- if(!pi){stag('Oil: toward low pitch',oil,.13);stag('Spring + nitrogen: toward feather',n2,-.13);stag('Piston',pis,.2);stag('Fork and blade pins',fork,-.2);}});
+ const ST={roughness:.2,metalness:.95},AL={roughness:.42,metalness:.65},BR={roughness:.3,metalness:.9},M=(c,o)=>KS.pm('dome',c,o||AL),xc=(r,len,m,open)=>{const q=mk(new THREE.CylinderGeometry(r,r,len,40,1,!!open),m);q.rotation.z=PI/2;return q;};
+ /* hub barrel that carries the blades, glass cylinder with machined end rings and a domed front cap with the nitrogen charge valve */
+ add(mk(new THREE.CylinderGeometry(.058,.058,.21,36),tm(0xd9dde2,.4)));add(at(xc(.07,.215,tm(0xd9dde2,.2),true),[.205,0,0]));
+ [.096,.315].forEach(x=>{add(at(xc(.075,.012,M(0x8a96a2)),[x,0,0]));KS.tor('dome',0xd0d4d9,.075,.003,'x',[x,0,0],g,ST);for(let i=0;i<8;i++)KS.nut('dome',0xd0d4d9,.006,.018,'x',[x,Math.cos(i*PI/4)*.066,Math.sin(i*PI/4)*.066],g);});
+ KS.lathe('dome',0x8a96a2,[[.07,0],[.06,.016],[.036,.028],[.012,.032],[0,.032]],'x',[.321,0,0],g,AL);KS.cyl('dome',0xd4a017,.0055,.026,'x',[.356,.03,0],g,BR);KS.nut('dome',0xd4a017,.008,.008,'x',[.366,.03,0],g);
+ /* stops: brass rings that limit the piston at low pitch and at feather */
+ const lps=KS.tor('dome',0xd4a017,.061,.0035,'x',[.2135,0,0],g,BR);KS.tor('dome',0xd4a017,.061,.0035,'x',[.1375,0,0],g,BR);
+ const oil=add(xc(.064,1,tm(0xe5484d,.6))),n2=add(xc(.064,1,tm(0xf2c230,.26))),pg=new THREE.Group();g.add(pg);
+ const pis=add(at(xc(.0665,.02,M(0x4a5058,{roughness:.35,metalness:.8})),[.2,0,0]),pg);[.195,.205].forEach(x=>KS.tor('dome',0x0a0a0c,.0668,.0028,'x',[x,0,0],pg,{roughness:.85,metalness:0}));
+ add(at(xc(.011,.2,M(0xe3e6ea,ST)),[.1,0,0]),pg);add(at(xc(.02,.01,M(0xd0d4d9,ST)),[.15,0,0]),pg);
+ /* fork: a crosshead on the rod with an arm and slotted jaw for the pin on each blade butt */
+ const FK=LH(0xff8a1c),fork=add(at(mk(rbox(.034,.06,.06),M(FK,{roughness:.45,metalness:.4})),[0,0,0]),pg);[[1,-1],[-1,1]].forEach(([a,b])=>{KS.rod('dome',FK,[0,a*.02,b*.015],[0,a*.085,b*.05],.011,pg,{roughness:.45,metalness:.4});[-.014,.014].forEach(dx=>add(at(mk(rbox(.008,.03,.07),M(FK,{roughness:.45,metalness:.4})),[dx,a*.085,b*.05]),pg));});
+ const spr=add(mk(coilG(.046,.125,7,.0062,'x'),M(0xc9ced4,ST)));
+ p.bl.forEach(b=>{add(at(mk(new THREE.CylinderGeometry(.036,.036,.09,28),M(0x4a5058,{roughness:.35,metalness:.85})),[0,.075,0]),b);[.034,.116].forEach(yy=>KS.tor('dome',0xd0d4d9,.037,.004,'y',[0,yy,0],b,ST));[.06,.09].forEach(yy=>KS.tor('dome',0x23262a,.0365,.002,'y',[0,yy,0],b,{roughness:.7,metalness:.2}));
+  KS.cyl('dome',0xe3e6ea,.008,.03,'y',[0,.085,-.05],b,ST);add(at(mk(new THREE.SphereGeometry(.0115,16,12),M(LH(0xff6a13),{roughness:.4,metalness:.3})),[0,.085,-.05]),b);});
+ /* start locks: spring-loaded latches that drop in behind the rod collar below about 800 RPM */
+ const locks=[1,-1].map(d=>{const m=add(at(mk(rbox(.014,.03,.016),M(LH(0x2fa84f),{roughness:.45,metalness:.3})),[.138,d*.04,0]));KS.cyl('dome',0xd0d4d9,.003,.02,'z',[.138,d*.058,0],g,ST);return m;});
+ p.hub={oil,n2,pg,spr,locks};
+ if(!pi){stag('Oil: toward low pitch',oil,.13);stag('Spring + nitrogen: toward feather',n2,-.13);stag('Piston',pis,.2);stag('Fork and blade pins',fork,-.2);stag('Low-pitch stop',lps,.1,.14);stag('Start locks',locks[0],.09,-.14);}});
 stag('Governor: real size and place',PARTS.gov.objs[0],-.1);
 /* hydraulic powerpack, selectors, hand pump, CO2 */
 KS.box('hres',0x7d5cc6,[.17,.11,.2],[1,-.45,0]);KS.box('hres',0x5b3fa6,[.19,.012,.22],[1,-.51,0]);[[.06,.07],[.06,-.07],[-.06,.07],[-.06,-.07]].forEach(q=>KS.nut('hres',0x30343a,.008,.01,'y',[1+q[0],-.502,q[1]]));
@@ -989,7 +1016,7 @@ const CABL=[];{const W=2048,H=848,c=cvs(W*2,H*2),x=c.getContext('2d');x.scale(2,
  scyl('ppit',0x111315,.007,.004,'y',[MX+.06,MY-.187,Z]);scyl('ppit',0x111315,.004,.004,'y',[MX-.02,MY-.187,Z]);
  const htr=[.0,.04,.08,.12,.16].map(d=>KS.tor('pheat',0xff9f1c,.0175,.0035,'x',[MX+d,MY-.17,Z]));KS.line('pheat',0xff9f1c,[[MX,MY-.15,Z+.02],[MX-.02,MY,Z+.03],[.5,yw(2.5)-.03,-2.5],[.6,-.32,-.75],[1.0,-.2,-.5],[1.04,-.02,-.5]],SYS,()=>S.ph?1:0,{flow:1,r:.006,smooth:.05,bead:0xfff3c4});
  const run=d=>[[MX+d,MY-.15,Z],[MX+d,MY+.01,Z],[.42+d,yw(3)-.02,-3],[.42+d,yw(1.2)-.02,-1.2],[.55+d,-.4,-.66],[.95,-.3+d,-.55]];
- KS.line('pline',PC,run(.03).concat([[1.1,.1,-.5],[1.09,.3,-.46]]),SYS,()=>S.pb==='ok'?.5:0,{flow:1,r:.011,smooth:.05,bead:0xffffff,bs:1.4});
+ KS.line('ptline',PC,run(.03).concat([[1.1,.1,-.5],[1.09,.3,-.46]]),SYS,()=>S.pb==='ok'?.5:0,{flow:1,r:.011,smooth:.05,bead:0xffffff,bs:1.4});
  KS.line('sline',SC,run(-.02).concat([[1.13,.02,-.4],[1.13,.2,-.32]]),SYS,()=>0,{flow:1,r:.011,smooth:.05,bead:0xffffff,bs:1.2});
  [[-.44,'pasi'],[-.32,'palt'],[-.2,'pvsi']].forEach(([z,id])=>{KS.line('sline',SC,[[1.13,.2,-.32],[1.11,.24,z],[1.085,.3,z]],SYS,()=>0,{r:.008,smooth:.03});
   scyl(id,0x16181b,.05,.07,'x',[1.05,.3,z]);scyl(id,0x0a0b0d,.044,.072,'x',[1.049,.3,z]);KS.tor(id,0x8d96a0,.047,.005,'x',[1.012,.3,z]);const n=new THREE.Group();n.position.set(1.008,.3,z);SYS.add(n);sbox(id,0xf2f4f6,[.004,.04,.006],[0,.018,0],n);PSI[id]=n;scyl(id,0xb9c0c7,.008,.02,'x',[1.09,.3,z]);});
@@ -1300,9 +1327,9 @@ function frame(){
   G.rpm+=(rn-G.rpm)*Math.min(1,dt*2.5);G.valve=fth?1:clamp((G.rpm-selR)/120,-1,1);const b0=G.beta;G.beta=clamp(G.beta+(fth?12:G.valve*4)*dt,14,fth?84:32);G.sel=selR;G.fth=fth;G.q=dt>0?(G.beta-b0)/dt:0;G.sup=S.oilp!=='lost'&&G.rpm>150?1:0;
   GOVS.forEach(o=>{const v=G.valve,a=.25+.32*(fth?clamp((G.rpm-1800)/120,-1,1):v),dv=.046*(Math.sin(.25+.32*v)-Math.sin(.25)),w=props[o.i].rpm,h=.051-dv,sy2=.19-.045*S.pl;
    o.rot.rotation.y+=w*2*dt;o.fw.forEach(q=>{q.f.rotation.z=-q.d*a;});o.pv.position.y=dv;o.red.scale.y=h;o.red.position.y=-.03-h/2;o.red.visible=o.land.visible&&!!G.sup;o.st.position.y=sy2;
-   o.sr.forEach((r,i)=>{r.position.y=.068+dv+(sy2-.068-dv)*(i+.5)/6;});o.lev.rotation.z=(S.pl-.5)*.7;o.gears.forEach(g=>{g.g.rotation.z+=g.dir*w*3*dt*G.sup;});o.lm.color.setHex(G.q<-.5?0xe5484d:G.q>.5?0x3b82f6:0x9aa3ad);});
+   o.spr.position.y=.06+dv;o.spr.scale.y=Math.max(.3,(sy2-.064-dv)/.1);o.lev.rotation.z=(S.pl-.5)*1.6;o.idl.rotation.y-=w*2*dt;const rl=G.sup&&G.q>-.5?1:0;o.ball.position.x+=((o.bx-(rl?.012:0))-o.ball.position.x)*Math.min(1,dt*10);o.lm.color.setHex(G.q<-.5?0xe5484d:G.q>.5?0x3b82f6:G.sup?0xc98f4a:0x9aa3ad);});
   G.state=fth?'fth':G.beta<=14.01&&G.valve<-.08?'stop':G.valve>.08?'over':G.valve<-.08?'under':'on';
-  props.forEach(p=>{const h=p.hub,xf=-.055*Math.sin(p.fe*62*D),xp=.2+xf,lo=Math.max(.004,xp-.108),ln=.303-xp;h.pg.position.x=xf;h.oil.scale.y=lo;h.oil.position.x=.1+lo/2;h.n2.scale.y=ln;h.n2.position.x=xp+.008+ln/2;h.rings.forEach((r,i)=>{r.position.x=xp+.012+(ln-.01)*(i+.5)/7;});});
+  props.forEach(p=>{const h=p.hub,xf=-.055*Math.sin(p.fe*62*D),xp=.2+xf,lo=Math.max(.004,xp-.108),ln=.303-xp;h.pg.position.x=xf;h.oil.scale.y=lo;h.oil.position.x=.1+lo/2;h.n2.scale.y=ln;h.n2.position.x=xp+.008+ln/2;h.spr.position.x=xp+.012;h.spr.scale.x=(ln-.016)/.125;h.locks.forEach((m,i)=>{const r=(i?-1:1)*(G.rpm>800?.046:.024);m.position.y+=(r-m.position.y)*Math.min(1,dt*6);});h.oil.material.color.setHex(G.q<-.5?0xe5484d:G.q>.5?0x3b82f6:0xd98a3a);});
   {const pp=(A.el||0)/25;yokes.forEach(g=>{g.rotation.x=A.ail*1.2;g.position.x=.55-(pp>0?pp*.09:pp*.07);});col.rotation.z=(pp>0?pp*9:pp*7)*D;TRM.cr.rotation.y+=((S.et*5)-TRM.cr.rotation.y)*k;TRM.kn.rotation.y+=((S.rt*5)-TRM.kn.rotation.y)*k;FSELS.forEach(q=>{q.h.rotation.y=q.x?(S.xf?PI/2:0):({main:0,off:PI/2,aux:PI})[q.s<0?S.fl:S.fr];});TRM.et.rotation.z=-S.et*.35;TRM.rt.rotation.z=S.rt*.35;}
   PED.forEach(q=>{q.g.position.x=1.5+q.d*A.rud*.07;q.g.rotation.z=q.s<0?-(S.park?1:q.d<0?S.bl:S.br)*.4:0;});
   LEV.forEach(l=>{const v=l.k==='thr'?S.thr:l.k==='prp'?S.pl:1;l.v+=(v-l.v)*k;l.g.rotation.z=.72-l.v*.82;});
