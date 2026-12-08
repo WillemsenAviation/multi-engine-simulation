@@ -523,9 +523,9 @@ const SKY=(()=>{const c=cvs(16,512),x=c.getContext('2d'),g=x.createLinearGradien
 const TERR=new THREE.Group();scene.add(TERR);const TMAP=(()=>{const c=cvs(512,512),x=c.getContext('2d');x.fillStyle='#7f9a5e';x.fillRect(0,0,512,512);let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
  const cols=['#86a264','#6f8f52','#a7a56a','#93a86f','#5f7f4a','#b3aa78','#7a9458'];for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=cols[Math.floor(rnd()*cols.length)];x.fillRect(i*64+1,j*64+1,62,62);}
  x.strokeStyle='#6b6f66';x.lineWidth=3;x.beginPath();x.moveTo(0,200);x.lineTo(512,200);x.moveTo(330,0);x.lineTo(330,512);x.stroke();
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(14,14);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;})();
-{const g=new THREE.Mesh(new THREE.PlaneGeometry(5600,5600),new THREE.MeshBasicMaterial({map:TMAP,toneMapped:false}));g.rotation.x=-PI/2;g.position.y=-150;TERR.add(g);}
-const RWY=new THREE.Group();RWY.position.y=-149.6;TERR.add(RWY);{const r=(w,l,x,z,c)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(l,w),new THREE.MeshBasicMaterial({color:c,toneMapped:false}));q.rotation.x=-PI/2;q.position.set(x,0,z);RWY.add(q);return q;};
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(5,5);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;})();
+{const g=new THREE.Mesh(new THREE.PlaneGeometry(5600,5600),new THREE.MeshBasicMaterial({map:TMAP,toneMapped:false,depthTest:false,depthWrite:false}));g.rotation.x=-PI/2;g.position.y=-150;g.renderOrder=-9;TERR.add(g);}
+const RWY=new THREE.Group();RWY.position.y=-149.6;TERR.add(RWY);{/* the ground layers are painted in order with no depth test, so they cannot flicker against each other at this distance */let ro=-8;const r=(w,l,x,z,c)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(l,w),new THREE.MeshBasicMaterial({color:c,toneMapped:false,depthTest:false,depthWrite:false}));q.rotation.x=-PI/2;q.position.set(x,0,z);q.renderOrder=ro;ro+=.01;RWY.add(q);return q;};
  r(30,900,0,0,0x4b4f55);for(let i=-9;i<=9;i++)r(.9,24,i*45,0,0xf2f2f2).position.y=.1;[-1,1].forEach(e=>{for(let k=-4;k<=4;k++)if(k)r(1.6,26,e*425,k*2.9,0xf2f2f2).position.y=.1;});r(12,700,0,36,0x5b5f64);}
 /* ramp for the on-the-ground view */
 const XBG=new THREE.Color(0x1d2126),GND=new THREE.Group();GND.visible=false;scene.add(GND);{const m=new THREE.Mesh(new THREE.CircleGeometry(16,64),std(0x3f444b,.95,0));m.rotation.x=-PI/2;m.position.y=GNDY;m.receiveShadow=true;GND.add(m);GND.userData.m=m.material;
@@ -1380,7 +1380,7 @@ function frame(){
  {const pw=S.bat==='on'&&S.lts!==false,on=(k,v)=>(LT[k]||[]).forEach(f=>f(v?1:0,dt)),tt=t%1.3;on('navL',pw&&S.nv);on('navR',pw&&S.nv);on('tail',pw&&S.nv);on('bcn',pw&&S.bc&&t%1.1<.14);on('strobe',pw&&S.st&&(tt<.05||(tt>.13&&tt<.18)));on('land',pw&&S.ll);}
  windUpd(t,crit);if(!crit)asTag.forEach(a=>a.on=false);
  /* airflow */
- SG.rotation.z=A.gam*.999;const sp=5+S.ias*.13;streaks.forEach(m=>{m.position.x-=sp*m.userData.k*dt;if(m.position.x<-11)m.position.x+=20;});SKY.position.copy(cam.position);{const og=sy&&S.gnd;TERR.position.y=og?GNDY-.03+150:0;RWY.visible=!og;if(!og){const v=sp*2.2*dt;TMAP.offset.x+=v/400;RWY.position.x-=v;if(RWY.position.x<-1500)RWY.position.x=1500;}}
+ SG.rotation.z=A.gam*.999;const sp=5+S.ias*.13;streaks.forEach(m=>{m.position.x-=sp*m.userData.k*dt;if(m.position.x<-11)m.position.x+=20;});SKY.position.copy(cam.position);{const og=sy&&S.gnd;TERR.position.y=og?GNDY-.03+150:0;RWY.visible=!og;if(!og){const v=sp*2.2*dt;TMAP.offset.x+=v/1120;RWY.position.x-=v;if(RWY.position.x<-1500)RWY.position.x=1500;}}
  if(camTo){cam.position.lerp(camTo,.07);oc.target.lerp(tgtTo,.07);if(cam.position.distanceTo(camTo)<.05)camTo=tgtTo=null;}
  oc.update();R.render(scene,cam);
  const w=view.clientWidth,h=view.clientHeight;STG.forEach(a=>{if(!S.lbl||!sy||S.sub!==a.sub||!a.obj.visible){a.el.hidden=true;return;}a.obj.getWorldPosition(v3);v3.y+=a.dy;v3.x+=a.dx;v3.project(cam);a.el.hidden=v3.z>1;a.el.style.transform=`translate(-50%,-50%) translate(${((v3.x+1)/2*w).toFixed(1)}px,${((1-v3.y)/2*h).toFixed(1)}px)`;});
