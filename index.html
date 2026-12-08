@@ -438,11 +438,9 @@ const se=(c,n)=>Math.sign(c)*Math.pow(Math.abs(c),2/n);
  [2.95,2.3,1.9,1.25,.42,-.34,-1.2,-1.9,-2.7,-3.5,-4.3,-5].forEach(px=>{const X=(X0-px)/(X0-X1)*Wd;x.fillStyle='rgba(70,80,92,.4)';x.fillRect(X-1,0,2,H);x.fillStyle='rgba(70,80,92,.45)';for(let y=5;y<H;y+=13){x.fillRect(X-8,y,2.4,2.4);x.fillRect(X+6,y,2.4,2.4);}});
  [.07,.16,.34,.66,.84,.93].forEach(v=>{x.fillStyle='rgba(70,80,92,.28)';x.fillRect(0,v*H,Wd,1.6);x.fillStyle='rgba(70,80,92,.4)';for(let X=6;X<Wd;X+=15)x.fillRect(X,v*H-6,2.2,2.2);});
  const ys=px=>px>-1.5?-.1:-.1+(-1.5-px)/3.9*.22,band=(a,b,h0,h1,col)=>[0,1].forEach(L=>{const q=[];for(let px=a;px>=b;px-=.06)q.push([px,ys(px)+h1,L]);for(let px=b;px<=a;px+=.06)q.push([px,ys(px)+h0,L]);poly(q,col);});
- /* N164YF: white with a navy roof, twin navy pinstripes from the nose, and a navy wedge behind the cabin that runs to the tail */
+ /* N164YF: white with twin navy pinstripes from nose to tail */
  const NVY='#17335f',LBL='#7da3d6',up=px=>px>-2.6?.93-ys(-1.2)+(-1.2-px)/1.4*(.258-.93+ys(-1.2)):.258;
- band(3.32,-1.2,.03,.058,NVY);band(3.2,-1.2,-.058,-.03,NVY);band(3.0,-1.2,-.011,.011,LBL);
- [0,1].forEach(L=>{const q=[];for(let px=-1.2;px>=-5.4;px-=.05)q.push([px,Math.min(ys(px)+up(px),.83),L]);for(let px=-5.4;px<=-1.2;px+=.05)q.push([px,ys(px)-.058,L]);poly(q,NVY);});band(-1.2,-5.4,-.11,-.085,LBL);
- {const yr=px=>px>.4?.83+(px-.4)/.14*.16:.83,q=[];for(let px=.54;px>=-1.34;px-=.04)q.push(pt(px,yr(px),0));for(let px=-1.34;px<=.54;px+=.04)q.push(pt(px,yr(px),1));x.fillStyle=NVY;x.beginPath();q.forEach((a,i)=>i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]));x.closePath();x.fill();}
+ band(3.32,-5.4,.03,.058,NVY);band(3.2,-5.4,-.058,-.03,NVY);band(3.0,-5.4,-.011,.011,LBL);
  const glass='#18232d';
  poly([[1.15,.44,0],[.52,.42,0],[.4,.8,0],[.4,.8,1],[.52,.42,1],[1.15,.44,1]],glass);
  [0,1].forEach(L=>{poly([[.32,.42,L],[-.3,.42,L],[-.3,.8,L],[.26,.8,L]],glass);poly([[-.39,.42,L],[-1.15,.45,L],[-.92,.77,L],[-.39,.8,L]],glass);});
