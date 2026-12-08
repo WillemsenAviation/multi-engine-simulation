@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Piper Apache multi-engine trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Same voice and look as the Cessna 172 trainer: a calm flight-instructor briefing, a lit orbitable 3D airplane,
+   Barlow placard lettering, safety-orange for whatever matters right now. Here the airplane is flying, and the
+   forces on it are drawn as arrows. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1216);--ink:light-dark(#14181c,#eef1f4);--mut:light-dark(#5a6570,#9aa6b2);--line:light-dark(#e2e6ea,#252c33);--card:light-dark(#f5f7f9,#161c22);--acc:#ff6a13;--blue:light-dark(#1d4e89,#7fb2ef);--good:light-dark(#18794e,#4cc38a);--bad:light-dark(#c62828,#ff7b72);--sky:radial-gradient(circle at 50% 46%,#4b4c4e 0%,#333435 45%,#232425 100%)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{padding:14px max(3vw,16px) 10px;display:grid;gap:10px}
+.top h1{font-size:clamp(28px,4vw,40px)}
+.modes,.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.modes button,.chips button{flex:none}
+.modes button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.modes button[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;border-top:1px solid var(--line)}
+.view{position:relative;height:min(80vh,780px);min-height:440px;background:var(--sky);overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+#load{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:#fff;font-weight:600}
+.cams{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 200px)}
+.cams button,.chips button{min-height:40px;padding:0 13px;border-radius:20px;border:0;background:#ffffffe6;color:#14181c;font-weight:600;font-size:14px;box-shadow:0 1px 4px #0002}
+.chips{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 10px;touch-action:pan-x;background:linear-gradient(transparent,#0006)}
+.chips button[aria-pressed=true]{background:var(--acc);color:#fff}
+.tag{position:absolute;left:0;top:0;pointer-events:none;font:600 12px/1 Barlow,sans-serif;color:#14181c;background:#fffffff0;padding:4px 7px;border-radius:4px;white-space:nowrap;box-shadow:0 1px 4px #0004}
+.hud{position:absolute;right:10px;top:10px;width:172px;background:#0b0f13d9;color:#fff;border-radius:12px;padding:8px 10px 10px;font-size:13px;line-height:1.3;pointer-events:none}
+.hud svg{display:block;width:100%;height:auto}
+.hud dl{margin:6px 0 0;display:grid;grid-template-columns:1fr auto;gap:2px 8px}.hud dt{color:#b8c2cc}.hud dd{margin:0;font-weight:600;text-align:right}
+.ban{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);max-width:calc(100% - 20px);padding:8px 14px;border-radius:8px;font-weight:600;font-size:14px;text-align:center;color:#fff;background:#18794e;box-shadow:0 2px 8px #0005;pointer-events:none}
+.ban.cap{bottom:auto;top:58px;background:#0b0f13d9;font-size:15px}.ban[hidden],.hud[hidden]{display:none}
+.ban.bad{background:#c62828}.ban.warn{background:#b26a00}.ban.idle{background:#3a4149}
+.panel{padding:16px max(2vw,16px) 24px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:28px}.card h3{font-size:20px}.card p,.card ul{margin:0}.card ul{padding-left:22px}.card li{margin-bottom:6px}
+.card[hidden]{display:none}
+#info{border-left:4px solid var(--blue)}#info.sel{border-left-color:var(--acc)}
+.rg{display:grid;gap:0;font-weight:600}.rg input{width:100%;height:36px;accent-color:var(--acc)}
+.rg .hd{display:flex;justify-content:space-between;gap:10px}.rg .hd b{font-weight:600;color:var(--blue)}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);font-weight:400}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seg[data-k=sub]{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg button,.btn{min-height:46px;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:600;line-height:1.15}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap;font-weight:600}
+.up{color:var(--bad)}.dn{color:var(--good)}.z{color:var(--mut);font-weight:400!important}
+.bud div{display:grid;grid-template-columns:1fr auto;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.bud b{white-space:nowrap}
+.bud .tot{border-bottom:0;font-size:18px;padding-top:8px}
+.card#gv>*{flex:none}
+.card#gv.big{position:fixed;left:16px;top:118px;width:min(40vw,560px);max-height:calc(100vh - 140px);overflow:auto;z-index:30;box-shadow:0 8px 40px #0009}
+.gv{width:100%;height:auto;font-family:Barlow,sans-serif}.gv text{fill:var(--ink);font-size:10px}.gv .o{fill:none;stroke:var(--ink);stroke-width:1.5}.gv .st{fill:var(--mut);stroke:none}
+.chart{width:100%;height:auto;font-family:Barlow,sans-serif}.chart text{fill:var(--mut);font-size:11px}
+.note{font-size:13px;color:var(--mut);padding:8px max(3vw,16px) 32px;max-width:90ch;margin:0}
+.pend{display:inline-block;background:#b26a00;color:#fff;border-radius:4px;padding:0 6px;font-weight:600}
+@media(max-width:700px){.app{grid-template-columns:minmax(0,1fr)}.view{height:50vh;min-height:320px;position:sticky;top:0;z-index:5}.panel{border-left:0}.hud{width:124px;font-size:11px;padding:6px}.cams{max-width:calc(100% - 144px)}.cams button{min-height:34px;padding:0 10px;font-size:13px}.ban{font-size:12px;bottom:58px}.hud svg{display:none}.hud dl{margin:0}.cams{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.cams button{flex:none}.ban.cap{top:142px;font-size:12px;width:calc(100% - 20px);z-index:3}.tag{font-size:10px;padding:3px 5px}}
+@media(min-width:701px){
+ body{height:100vh;height:100dvh;display:flex;flex-direction:column}
+ .top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-top:10px}.top h1{font-size:28px}
+ .app{flex:1 0 440px;height:0;grid-template-columns:minmax(0,1fr) clamp(330px,34vw,420px);grid-template-rows:minmax(0,1fr)}
+ .view{height:auto;min-height:0}.panel{overflow-y:auto}.panel>*{flex:none}.panel #ctl{order:-1}.panel #info.sel{order:-2}.panel #gv{order:-3}
+ .note{flex:none;max-width:none;padding-bottom:8px;border-top:1px solid var(--line)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Piper Apache: flying on one engine</h1><nav class="modes" id="modes" role="tablist" aria-label="Lesson"></nav></header>
+<main class="app">
+<section class="view" id="view" aria-label="3D Piper Apache model">
+<div id="load">Loading 3D model…</div>
+<div class="cams" id="cams" aria-label="Camera"></div>
+<div class="hud" id="hud" aria-live="off"></div>
+<div class="ban cap idle" id="cap" hidden></div>
+<div class="ban" id="ban" role="status"></div>
+<div class="chips" id="chips" aria-label="Topics in this lesson"></div>
+</section>
+<section class="panel" aria-label="Details and controls">
+<div class="card" id="info" aria-live="polite"></div>
+<div class="card" id="ctl"></div>
+<div class="card" id="gv" hidden></div>
+<div class="card" id="fx" hidden></div>
+<div class="card" id="bud" hidden></div>
+</section>
+</main>
+<p class="note">Teaching model of a Piper PA-23 Apache. Speeds, weights, climb rates and drag-demo figures come from the N1231P checklist and MeCOMM slides and the 1958 PA-23-160 Owner's Handbook. How far each factor moves Vmc is an estimate that shows direction and rough size; it is not performance data. Sideslip and climb angles are drawn larger than life. Speeds are in mph, as in the Apache handbook. Always use the POH for your specific airplane.</p>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),PI=Math.PI,D=PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- airplane figures: replace with the POH values ---------- */
+/* N1231P: school checklist and MeCOMM slides (180 hp STC). N164YF: 1958 PA-23-160 Owner's Handbook.
+   cross = altitude where Vmc meets clean stall speed (slides, N1231P); ceil1 = single-engine service ceiling. */
+const CFGS={n1231p:{name:'N1231P, 180 hp',vmc:85,vyse:102,vy:100,vs1:62,vs0:56,wmax:3684,wmin:2900,roc2:2000,roc1:500,ceil2:17000,ceil1:5000,cross:6000,hp:180,lvl:160},
+ n164yf:{name:'N164YF, PA-23-160',vmc:72,vyse:95,vy:100,vs1:61,vs0:56,wmax:3800,wmin:2700,roc2:1050,roc1:180,ceil2:17000,ceil1:3970,cross:6000,hp:160,lvl:150}};
+const CFG=Object.assign({},CFGS.n1231p);
+/* teaching-model constants */
+const KB=2.4,          /* mph of Vmc per degree of bank, at max weight */
+      YE=1.95,PF=.12,  /* engine distance from centerline and P-factor thrust-line shift, metres */
+      LT=4.6,          /* tail arm at aft CG, metres */
+      ZS=2.5,          /* bank for zero sideslip, degrees */
+      PEN={wm:350,gear:300,fh:250,ff:600,slip:110};  /* climb penalties, ft/min: N1231P drag demo */
+
+const S={plane:'n1231p',fail:'L',thr:1,prop:'wm',gear:false,flap:0,bank:5,ias:CFG.vyse,wt:CFG.wmin,cg:1,da:0,feet:'auto',aoa:.6,fac:'pf',play:true,skin:'x',mr:0,mp:0,my:0,sub:'ctl',pl:.67,carb:false,mag:'both',oilp:'ok',frz:false,leng:'run',co2:false,bl:0,br:0,park:false};
+const CERT={fail:'L',thr:1,prop:'wm',gear:false,flap:0,bank:5,wt:CFG.wmin,cg:1,da:0};
+let mode='fail',sel=null,DV={},animT=0,accum=0;
+const hooks={cam(){},look(){},focus(){},sub(){}};let H_add=()=>{},gvUpd=()=>{};const _h={x:0},wv=(u,T)=>(1-Math.cos(2*PI*u/T))/2;
+
+/* ---------- the model ---------- */
+const powAlt=h=>Math.max(.1,(Math.pow(1-6.8756e-6*h,4.2559)-.12)/.88);
+function vmc(s){if(s.fail==='none')return 0;
+ const arm=(YE+(s.fail==='L'?PF:-PF))/(YE+PF),lt=(LT+(1-s.cg)*.4)/LT;
+ const M=arm*(s.prop==='wm'?1:.8)*(1-.035*s.flap)*(s.gear?.97:1)/lt,pP=Math.log((CFG.vs1+KB*5)/(CFG.vmc+KB*5))/Math.log(powAlt(CFG.cross));
+ return Math.max(30,(CFG.vmc+KB*5)*Math.pow(s.thr*powAlt(s.da),pP)*Math.cbrt(M)-KB*(s.wt/CFG.wmin)*clamp(s.bank,-5,10));}
+const stall=s=>[CFG.vs1,(CFG.vs1+CFG.vs0)/2,CFG.vs0][s.flap]*Math.sqrt(s.wt/CFG.wmax);
+const slip=s=>s.fail==='none'?0:6*Math.min(1.2,s.thr*powAlt(s.da))*(1-s.bank/ZS);
+function roc(s){const one=s.fail!=='none',parts=[],base=one?CFG.roc1:CFG.roc2,add=(l,v)=>{if(Math.abs(v)>=1)parts.push([l,v]);};
+ add('Density altitude',-(base-50)*s.da/(one?CFG.ceil1:CFG.ceil2));
+ add('Weight below maximum',(CFG.wmax-s.wt)*(one?.3:.6));
+ add('Reduced power',-(1-s.thr)*(one?1100:2400));
+ if(one){add('Windmilling propeller',s.prop==='wm'?-PEN.wm:0);add('Sideslip drag',-PEN.slip*Math.min(5,(slip(s)/6)**2));}
+ add('Landing gear down',s.gear?-PEN.gear:0);add('Flaps',-[0,PEN.fh,PEN.ff][s.flap]);
+ add('Off best-climb speed',-Math.min(700,((s.ias-(one?CFG.vyse:CFG.vy))/10)**2*(one?25:40)));
+ return{base,parts,v:base+parts.reduce((a,p)=>a+p[1],0)};}
+function derive(){const one=S.fail!=='none',vm=vmc(S),vs=stall(S),need=one?(vm/S.ias)**3:0,off=one&&S.feet==='off'&&S.thr>.12;
+ const un=one&&(off||S.ias<vm);
+ DV={one,vm,vs,un,off,rud:!one||off?0:Math.min(1,need),slip:un?0:slip(S),roc:roc(S),side:S.fail==='L'?1:-1};}
+
+/* ---------- words ---------- */
+const MODES={
+fail:{n:'Engine failure',t:'When an engine quits',d:`Fail an engine and the airplane yaws and rolls toward it: thrust on one side, a windmilling propeller dragging on the other. The rudder is what stops it. Change power and airspeed and watch how much rudder it takes to hold heading, then try it with your feet off the pedals.`,
+ tips:[`Dead foot, dead engine. The foot doing no work is on the side of the failed engine.`,`Rudder force grows with the square of airspeed, while propeller thrust is strongest when you are slow. Slow flight at high power is where control runs out.`,`Pulling power back on the good engine always brings control back. It also takes away the climb.`,`Many engine problems show up first as a yaw you did not ask for. Say it out loud: uncommanded yaw, blue line, maintain heading. Then run the drill.`],cam:[[-15,8.5,8.5],[-.5,0,0]]},
+crit:{n:'Critical engine',t:'Why the left engine matters most',d:`The critical engine is the one whose failure hurts control the most. Both Apache propellers turn clockwise seen from the cockpit, which makes it the left engine. Four effects explain why; pilots remember them as PAST. Pick one from the strip under the airplane.`,
+ tips:[`All four effects come from both propellers turning the same way. Twins with counter-rotating propellers have no critical engine.`,`The effects are strongest at low airspeed, high power and a high angle of attack: exactly the conditions just after takeoff.`],cam:[[14.5,5,9.5],[-.5,0,0]]},
+comb:{n:'COMBATS',t:'COMBATS, one letter at a time',d:`Published Vmc is found under seven fixed conditions. Pick a letter under the airplane and the model plays that one condition back and forth while everything else stays at the published setting. Watch the orange Vmc marker on the airspeed indicator, the rudder, and the table below.`,
+ tips:[`The airplane is flying just above published Vmc, so anything that raises Vmc costs it control.`,`Pause the animation to study one moment, or move the airspeed slider to give yourself more or less margin.`],cam:[[-15,8.5,8.5],[-.5,0,0]]},
+vmc:{n:'Vmc factors',t:'What moves Vmc',d:`Vmc is the lowest airspeed at which you can keep directional control with the critical engine suddenly failed. The red line on the airspeed indicator is one number, found under one fixed set of conditions. The real Vmc moves with every factor below. Change one and the table shows what it does to Vmc and to climb.`,
+ tips:[`COMBATS, the conditions for published Vmc: Critical engine failed and windmilling, Operating engine at maximum power, Most unfavourable weight, Bank up to 5° toward the good engine, Aft CG, Takeoff configuration (flaps up, gear up, no ground effect), Standard day at sea level. Some pilots use SMACFUM for the same list.`,`Most things that lower Vmc cost you climb, and the reverse. Feathering the dead propeller is the exception: it helps both.`,`Vmc falls as you climb but stall speed does not. Where they meet, the airplane stalls with full asymmetric thrust. In N1231P that is at about 6,000 feet, and the stall horn can sound before Vmc from about 4,500 feet.`,`A Vmc demo is not a Vmc roll. Recover at the first sign of lost directional control or of a stall: lower the nose and reduce power on the good engine, both at once.`],cam:[[-12.5,13.5,6.5],[-.5,0,0]]},
+perf:{n:'Climb on one engine',t:'Where the climb goes',d:`Losing one engine takes half the power but 80 percent or more of the climb. Climb comes only from the power left after drag is paid for, and that surplus was never large. Every bit of extra drag comes straight out of it. Clean the airplane up and see what is left.`,
+ tips:[`Blue line, Vyse, gives the best rate of climb on one engine, or the slowest descent.`,`For least drag, bank 2 to 3° into the good engine with rudder on the good-engine side and the ball about half out. The 5° used for Vmc is a control limit, not a performance setting.`,`The drag figures here come from the N1231P drag demo at 3,500 to 4,000 feet: windmilling propeller about 300 to 400 ft/min, gear about 300, full flaps about 600.`,`Above the single-engine ceiling the airplane cannot hold altitude on one engine. It drifts down, at around 500 ft/min on average in N1231P, until the air is thick enough.`],cam:[[4,2.4,20],[-.8,0,0]]},
+sys:{n:'Engines and controls',t:'Inside the Apache',d:`The skin is see-through so you can find the engines, the propeller and engine controls, the control cables and the hydraulic system. Tap a part on the airplane or pick one from the strip under it. Move the yoke, pedals, flaps, gear and engine controls to see what each one drives.`,
+ tips:[`The left engine drives the only hydraulic pump. The right engine drives the only vacuum pump. Which engine quits decides what else you lose.`,`Flight controls are cables and need no power. Gear and flaps are hydraulic.`,`Engine controls from left to right: throttles, propellers, mixtures. Power up runs right to left.`],cam:[[9,5,11],[-.3,-.1,0]]}};
+const TOPICS=[
+['yaw','Yaw',['fail'],`The good engine pulls its wing forward while the dead engine's windmilling propeller holds the other back. Both forces act well out from the centerline, so together they swing the nose toward the dead engine.`],
+['roll','Roll',['fail'],`The wing behind a running propeller sits in fast slipstream and makes extra lift. Lose the engine and that wing loses the extra lift. The yaw also speeds up the outside wing. Both roll the airplane toward the dead engine.`],
+['frud','Rudder',['fail'],`Rudder toward the good engine makes a side force at the tail. Acting on the long arm back from the CG, it balances the thrust trying to yaw the airplane. The slower you fly, the less force a given deflection makes, until full rudder is not enough. That speed is Vmc.`],
+['ivf','The drill',['fail'],`Fly the plane: rudder, aileron, pitch for blue line, heading. Power up, right to left: mixtures, props, throttles forward. Clean up: flaps up, gear up, fuel pumps on. Identify: dead foot, dead engine, and say which one out loud. Verify: ease that throttle back to mid-range; no change in yaw or sound confirms it. Then fix or feather. Below 1,000 feet AGL, feather a dead engine. Above it there is time for the restart checklist. An engine that is wounded but still making thrust is not feathered.`],
+['pf','P-factor',['crit'],`At a high angle of attack the descending blade, on the right side of each propeller disc, takes a bigger bite of air than the ascending blade and makes more thrust. Each engine's thrust line moves to the right of its hub. That puts the right engine's thrust farther from the centerline and the left engine's closer. Lose the left engine and the thrust that remains has the longer arm, so the yaw is stronger.`],
+['as','Accelerated slipstream',['crit'],`The stronger right half of each propeller disc also blows faster air over the wing behind it, so the extra lift is centred to the right of each nacelle. On the right wing that is farther out, with a longer arm. Lose the left engine and the lift that remains rolls the airplane harder toward the dead side.`],
+['ss','Spiraling slipstream',['crit'],`Each propeller's wake spirals clockwise as it moves aft. Faster air on the right side of each spiral pulls it to the right as it goes. The left engine's spiral drifts onto the tail and strikes the left side of the fin, pushing the tail right. If the right engine has failed, that push opposes the yaw. The right engine's spiral moves away from the tail, so there is no help when the left engine fails.`],
+['tq','Torque',['crit'],`As the engines turn the propellers clockwise, the airplane tries to roll the other way, to the left. If the left engine fails, the airplane is already rolling left toward the dead engine, and the right engine's torque adds to it. If the right engine fails, torque works against the roll.`],
+['thr','Power',['vmc'],`More power on the good engine means more asymmetric thrust and a higher Vmc. Published Vmc uses maximum power, the worst case. Reducing power on the good engine is the one sure way to regain control.`],
+['da','Density altitude',['vmc'],`A normally aspirated engine makes less power in thin air. Less thrust means less yaw to overcome, so Vmc falls as you climb. Stall speed, as indicated, stays the same, so the gap between them closes and can disappear.`],
+['vprop','Windmilling propeller',['vmc'],`A windmilling propeller is like a flat disc of drag out on the wing, adding to the yaw. Feathering it lowers Vmc and gives back climb. Published Vmc assumes it is windmilling.`],
+['cg','Center of gravity',['vmc'],`The rudder's leverage is its distance from the CG. Move the CG aft and that arm gets shorter, so the same rudder force turns the airplane less and Vmc goes up. An aft CG does help performance a little, since the tail carries less down-load.`],
+['wt','Weight',['vmc'],`In a bank, part of the lift points sideways and helps the rudder. A heavier airplane makes more lift, so the same bank gives more help and Vmc is lower. A light airplane also has less inertia to resist the yaw. So the lightest weight is the most unfavourable for Vmc, and that is where the published number comes from. Weight always costs climb.`],
+['bank','Bank',['vmc'],`Banking toward the good engine tilts lift to oppose the rudder's side force, so the airplane no longer has to slip sideways and the rudder works better. Vmc drops by roughly 3 knots for each degree, and rises by as much if you let the wings come level. More than 5° is not credited, and too much bank risks stalling the fin.`],
+['vflap','Flaps',['vmc'],`Drag near the centerline steadies the airplane like a keel and lowers Vmc slightly. Flaps add that kind of drag. They also cost a great deal of climb, about 600 ft/min at full flap in N1231P.`],
+['vgear','Landing gear',['vmc'],`Extended gear acts like a keel and adds a little stability, so Vmc drops slightly. The drag costs climb.`],
+['demo','Vmc demo',['vmc'],`The demo shows you can recognise the loss of control and recover. Clean configuration, critical engine at idle, full power on the other, then slow about 1 mph per second. Recover at the first sign of: yaw you cannot stop with full rudder, any stall warning or buffet, or loss of roll control. Recovery is two things at once: reduce the angle of attack and reduce power on the good engine. Miss the signs and the wing behind the windmilling propeller stalls first, the airplane yaws and snaps toward the dead engine. That is a Vmc roll.`],
+['fail','Critical engine',['vmc'],`Because of P-factor, the right engine's thrust acts farther from the centerline than the left's. Losing the left engine therefore leaves the larger yawing moment and the higher Vmc. Published Vmc is for that case.`],
+['pct','Half the power, most of the climb',['perf'],()=>`Climb comes only from power left over after level flight is paid for. This airplane has ${CFG.hp*2} hp in total and needs roughly ${CFG.lvl} hp to fly level, leaving about ${CFG.hp*2-CFG.lvl} hp for climb. Lose one engine and you lose ${CFG.hp} hp, which is ${Math.round(CFG.hp/(CFG.hp*2-CFG.lvl)*100)} percent of the climb. Half the power, 80 to 90 percent of the performance.`],
+['zs','Zero sideslip',['perf'],`Wings level with the ball centred, the airplane slips sideways toward the dead engine and the fuselage meets the air at an angle: high drag. Bank 2 to 3° toward the good engine and let the ball sit about half its width that way, and the airplane flies straight through the air. Watch the airflow streaks from the top camera as you move the bank slider.`],
+['vyse','Blue line',['perf'],`Vyse is the speed for best single-engine rate of climb. Faster or slower and drag takes more of the small surplus. It is marked with a blue radial line on the airspeed indicator.`],
+['ceil','Ceiling and drift-down',['perf'],`Power falls with altitude, and so does the surplus. Above the single-engine ceiling the good engine cannot make the power level flight needs, and the airplane drifts down until it can. Plan for it: to cross 10,000-foot terrain 20 miles wide at 120 mph, you are never more than 10 miles, or 5 minutes, from either side. At 500 ft/min that is 2,500 feet lost, so start no lower than 12,500 and add a margin.`]];
+TOPICS.push(
+['cC','C · Critical engine',['comb'],`Critical engine failed and windmilling. The left engine is critical: losing it leaves the right engine's thrust on the longer arm. A windmilling propeller adds drag on the dead side, which adds to the yaw. Watch Vmc drop when the right engine fails instead, and drop again when the propeller is feathered.`,{cam:[[-15,8.5,8.5],[-.5,0,0]],anim:u=>{const k=Math.floor(u/3.5)%3;if(k===1)S.fail='R';if(k===2)S.prop='fx';return['Left (critical) engine failed and windmilling','Right engine failed instead: shorter thrust arm','Left engine feathered instead of windmilling'][k];}}],
+['cO','O · Operating engine',['comb'],`Operating engine at maximum power. More power means more thrust out on one wing and more yaw for the rudder to hold. As power comes back, the thrust arrow shrinks, less rudder is needed and Vmc falls. That is why reducing power is the recovery.`,{cam:[[13,5,10],[-.5,0,0]],anim:u=>{S.thr=1-.6*wv(u,8);return`Power on the good engine: ${Math.round(S.thr*100)}%`;}}],
+['cM','M · Most unfavourable weight',['comb'],`Most unfavourable weight, which is the lightest. In the 5° bank a heavy airplane has more lift tilted sideways to help the rudder, and more inertia to resist the yaw. A light airplane has less of both, so Vmc is higher. Watch the purple sideways-lift arrow grow as weight is added.`,{cam:[[-19,5,4],[-.5,0,0]],anim:u=>{S.wt=Math.round((CFG.wmin+(CFG.wmax-CFG.wmin)*wv(u,8))/50)*50;return`Weight: ${S.wt.toLocaleString()} lb`;}}],
+['cB','B · Bank',['comb'],`Bank of up to 5° toward the good engine. Tilted lift pushes sideways against the rudder's side force, so the airplane does not have to slip and the rudder works better. As the wings come level that help disappears: Vmc climbs past the airspeed you are flying and the rudder runs out.`,{cam:[[-21,4,0],[-.5,0,0]],anim:u=>{S.bank=Math.round((5-5*wv(u,10))*2)/2;return`Bank toward the good engine: ${S.bank}°`;}}],
+['cA','A · Aft CG',['comb'],`Aft center of gravity. The rudder's leverage is the distance from the CG back to the tail. With the CG at the aft limit that arm is at its shortest and the rudder is least effective, so Vmc is highest. Watch the blue arm lengthen as the CG moves forward.`,{cam:[[-3,15,13],[-1.8,0,0]],anim:u=>{S.cg=1-wv(u,8);return`CG: ${S.cg>.75?'aft limit':S.cg<.25?'forward limit':'mid range'}`;}}],
+['cT','T · Takeoff configuration',['comb'],`Takeoff configuration: flaps up, gear up, out of ground effect. Gear and flaps add drag near the centerline, which steadies the airplane like a keel and lowers Vmc a little. Clean is the worst case for control, so that is what is published. The table shows what that drag costs in climb.`,{cam:[[6,.6,18],[-.6,-.2,0]],anim:u=>{const k=Math.floor(u/3.5)%3;if(k>0)S.gear=true;if(k>1)S.flap=2;return['Flaps up, gear up: the published case','Gear down: keel effect','Gear down and full flaps'][k];}}],
+['cS','S · Standard day',['comb'],`Standard day at sea level, where the engine makes its full rated power. Higher or hotter, the engine makes less power, the yaw is weaker and Vmc falls. Stall speed does not fall with it, so the two close on each other. Watch the dot slide down the chart below.`,{cam:[[13,5,10],[-.5,0,0]],anim:u=>{S.da=Math.round(8000*wv(u,10)/250)*250;return`Density altitude: ${S.da.toLocaleString()} ft`;}}],
+['yoke','Control yokes',['sys'],`Two interconnected control wheels on columns that pivot under the floor. Turning one pulls the aileron cables; pushing or pulling moves the elevator cables. On one engine the yoke holds the 2 to 3° of bank into the good engine while your foot does most of the work.`,{sub:['ctl']}],
+['ail','Ailerons',['sys'],`Cables run from the control column out through each wing to a bellcrank at the aileron. One goes up as the other goes down. You normally have more roll control than yaw control, so losing roll control in a Vmc demo should never happen: recover before it does.`,{sub:['ctl']}],
+['elev','Elevator',['sys'],`Cables run aft under the floor and through the tailcone to the elevator. Pitch sets airspeed after an engine failure: pitch for blue line, and lower the nose at once in a Vmc recovery.`,{sub:['ctl']}],
+['rud','Rudder',['sys'],`Cables run from the rudder pedals to the horn at the base of the rudder. This is the control that keeps a twin straight on one engine: step on the good-engine side. The rudder trim tab then takes the load off your leg.`,{sub:['ctl']}],
+['ped','Rudder pedals',['sys'],`Both pilots have rudder pedals, which also steer the nosewheel. Only the left set has toe brakes, so the pilot in the right seat cannot brake.`,{sub:['ctl','brk']}],
+['ectl','Engine controls',['sys'],`Six levers on the quadrant: two throttles, two propeller controls and two mixtures, with the left lever of each pair for the left engine. Push-pull cables run through the wing: throttle and mixture to each carburetor, propeller control to each governor. Power up runs right to left: mixtures, props, throttles. To feather: throttle to idle, propeller control fully aft, mixture to idle cut-off.`,{sub:['ctl','prop']}],
+['engs','Crankcase',['sys'],`N1231P has 180 hp Lycoming O-360 engines under an STC; the PA-23-160 has 160 hp O-320s. Both are four-cylinder, horizontally opposed, air-cooled, carbureted and direct drive: the crankshaft turns the propeller with no gearbox. Both engines turn clockwise seen from the cockpit, which is why the left engine is critical.`,{sub:['eng','prop']}],
+['cyl','Cylinders',['sys'],`Four finned cylinders, two each side. Cooling air comes in through the nose cowl and is drawn through the fins by the exhaust augmenter tubes, so the Apache has no cowl flaps to manage.`,{sub:['eng']}],
+['carb','Carburetor and intake',['sys'],`An updraft, float-type carburetor under each engine mixes fuel with air. The throttle moves its butterfly valve and the mixture control meters the fuel. Intake pipes carry the mixture up through the oil sump to the cylinders, which warms it on the way.`,{sub:['eng']}],
+['cheat','Carburetor heat',['sys'],`Induction air normally comes through a filter in the nose cowl to the carburetor air box. Pulling carburetor heat moves a valve in the air box that takes air from a shroud around the hot exhaust instead. The Apache's heater is powerful: about a 200°F rise at full heat, and about 20 percent less power with hardly any change in manifold pressure. Use only as much as keeps the ice away, and expect to re-lean, because hot air enriches the mixture. Check it between about 20 and 70°F whenever an engine loses manifold pressure for no clear reason. Switch it on in the controls and watch the air path change.`,{sub:['eng']}],
+['mag','Magnetos',['sys'],`Two engine-driven magnetos on the back of each engine, four in the airplane. Each makes its own spark and needs no electrical power, so the engines run with the master switch off. Each magneto fires one of the two spark plugs in every cylinder; green is the left magneto and blue the right. Run-up check: 2,000 RPM, select each magneto in turn, drop no more than 125 RPM. Use the magneto switch in the controls to see which leads go dead.`,{sub:['eng']}],
+['plug','Spark plugs',['sys'],`Two spark plugs in every cylinder, eight per engine, one fired by each magneto. Dual ignition gives redundancy and more complete combustion, which is why RPM drops slightly on one magneto.`,{sub:['eng']}],
+['exh','Exhaust and augmenters',['sys'],`A crossover exhaust system collects the gases from both sides and discharges them into an augmenter tube on the outboard side of each nacelle. The jet of exhaust pulls cooling air through the engine compartment. A shroud on the exhaust supplies the hot air for carburetor heat.`,{sub:['eng']}],
+['oil','Oil sump and cooler',['sys'],`Wet-sump oil system holding 8 quarts in each engine, with an oil cooler on the inboard side. Engine oil does one more job in a twin: the governor boosts it to move the propeller blades.`,{sub:['eng']}],
+['acc','Accessories',['sys'],`On the front, a generator (orange) and a starter. On the back of the right engine, the vacuum pump (yellow) that runs the gyro instruments at about 5.2 inches of mercury. N1231P has a 50-amp generator on each engine feeding a single 12-volt battery in the nose; the standard 1958 airplane had one generator, on the left engine.`,{sub:['eng']}],
+['hpump','Hydraulic pump',['sys'],`The only engine-driven hydraulic pump is on the back of the left engine. It makes pressure whenever that engine is turning, including windmilling. Stop and feather the left engine and the gear and flaps are on the hand pump.`,{sub:['eng','hyd']}],
+['mount','Engine mount',['sys'],`A welded steel-tube mount carries each engine on rubber vibration isolators, bolted to the firewall at the front of the nacelle.`,{sub:['eng']}],
+['prop','Propeller blades',['sys'],`Hartzell two-blade, constant-speed, full-feathering propellers. Each blade turns in the hub to change its angle. Low pitch, a fine angle, lets the engine turn fast for takeoff. High pitch takes a bigger bite at cruise. Feathered, the blades stand edge-on to the airflow, stop turning and make very little drag.`,{sub:['prop']}],
+['gov','Governor',['sys'],`The governor is driven by the engine and runs on engine oil. The real unit is the small blue one on the accessory case. The see-through copy above the engine is enlarged about four times so you can watch it work. A gear pump inside boosts engine oil to roughly 300 psi, and a relief valve sends whatever the propeller does not need back round to the pump inlet. Spinning flyweights push up against a speeder spring whose force you set with the propeller lever. Between them they position the pilot valve. Pushed down, its land uncovers the port and boosted oil goes to the hub. Lifted, the same port opens to drain and oil comes back out of the hub. Centred, the land covers the port and the oil in the hub is trapped.`,{sub:['prop'],cam:[[1.8,.42,3.25],[1.12,.14,1.95]]}],
+['pline','Oil path',['sys'],`Follow the white beads. Orange line: engine oil rising from the crankcase to the governor pump. Small loop: the relief valve returning surplus pump oil. The long line runs from the pilot valve to the nose of the crankcase and forward through the hollow crankshaft into the hub. It turns red while boosted oil is flowing into the hub and the blades are going to low pitch. It turns blue while the spring and nitrogen charge are pushing oil back out and the blades are going to high pitch, and that oil leaves by the blue drain line to the crankcase. It is grey when the pilot valve has the oil trapped and the blade angle is holding. Pull the throttle back, or move the propeller lever, and watch which way the beads run.`,{sub:['prop'],cam:[[2.25,.5,4.25],[1.5,0,1.95]]}],
+['dome','Hub, piston and nitrogen charge',['sys'],`Inside the hub a piston is joined by a rod to a fork, and the fork carries a pin on the butt of each blade. When the piston slides, the pins swing and both blades turn together. Governor oil pressure on one side, helped by aerodynamic forces, drives the blades toward low pitch. A spring and a dry nitrogen charge on the other side drive them toward feather. Lose oil pressure for any reason, engine failure, governor failure, a broken line, or pulling the propeller lever fully aft, and the spring and nitrogen feather the propeller. Centrifugal latches stop that happening at a normal shutdown below about 800 RPM, so a propeller can only be feathered while it is still turning.`,{sub:['prop']}],
+['hres','Reservoir and powerpack',['sys'],`Fluid from the reservoir goes to the pump and returns from the powerpack under the panel. The powerpack holds the gear and flap selector valves and sends pressure to the gear first, then to the flaps. The pressure gauge reads zero except while something is moving, when it spikes to about 1,200 psi as the actuators reach the end of their travel.`,{sub:['hyd']}],
+['hsel','Gear and flap selectors',['sys'],`Two levers on the pedestal. The gear selector has a wheel-shaped knob and the flap selector a flap-shaped one, so you can tell them apart by feel. Each one sets which side of its actuators gets pressure.`,{sub:['hyd']}],
+['hand','Hand pump',['sys'],`The red handle between the selectors. Pull it out and pump: it draws from the bottom of the reservoir and pressurises the powerpack when the engine pump cannot. Allow 40 or more strokes for the gear and 15 or more for the flaps. Stop the left engine in the controls, select the gear and try it.`,{sub:['hyd']}],
+['hline','Hydraulic lines',['sys'],`A pressure line runs from the left engine pump through the wing to the powerpack, and lines run from there to each gear actuator and to the flap actuator. A leak lets the pump push the fluid overboard, after which neither the engine pump nor, depending on where the leak is, the hand pump can move anything.`,{sub:['hyd']}],
+['gact','Gear actuators',['sys'],`One hydraulic cylinder on each gear leg. Over-centre arms hold the gear down mechanically; hydraulic pressure holds it up. The mains fold back into the nacelles and leave about a third of each wheel showing.`,{sub:['hyd']}],
+['fact','Flap actuator',['sys'],`One hydraulic cylinder under the floor drives both flaps through a torque tube, so they always move together. The flaps are held both up and down by hydraulic pressure. Full travel is 50°.`,{sub:['hyd']}],
+['co2','CO2 gear extension',['sys'],`A CO2 bottle with a pull ring on the floor by the pilot's seat. Gear handle down, pull the ring, and gas pressure drives the down side of all three actuators. It works once. Do not try to retract the gear afterwards.`,{sub:['hyd']}],
+['arv','Anti-retraction valve',['sys'],`A valve on the left main gear. With the gear down and weight on that wheel it opens a path that keeps hydraulic pressure from building on the up side, so the gear cannot be retracted on the ground.`,{sub:['hyd']}],
+['gear','Landing gear',['sys'],`Hydraulic, retractable tricycle gear on air-oil struts. On one engine, extended gear costs about 300 ft/min, so it stays up until the runway is assured. If the left engine is the dead one, allow time for the hand pump. Vle is 125 mph in N1231P.`,{sub:['hyd','brk']}],
+['flap','Flaps',['sys'],`Hydraulically operated flaps. They come up as part of the clean-up after an engine failure, and full flap costs about 600 ft/min on one engine. Vfe is 100 mph in N1231P.`,{sub:['hyd']}],
+['bmc','Brake master cylinders',['sys'],`Two small hydraulic cylinders in front of the left rudder pedals. Pressing the top of a pedal pushes its piston and forces fluid down that side's brake line. The brake system is separate from the gear and flap hydraulics.`,{sub:['brk']}],
+['bres','Brake reservoir',['sys'],`A small reservoir inside the left nose access panel feeds both master cylinders through flexible lines. It is filled with MIL-O-5606 petroleum-base hydraulic fluid, never vegetable-base fluid.`,{sub:['brk']}],
+['bpark','Parking brake',['sys'],`Parking brake valves ahead of the forward cabin bulkhead, worked by a handle at the upper left of the panel. Press the pedals and pull the handle to trap the pressure in both lines.`,{sub:['brk']}],
+['bline','Brake lines',['sys'],`One line per side runs from its master cylinder under the floor, out through the wing and down the gear leg to the brake. Left and right are completely separate, so you can brake one wheel to tighten a turn.`,{sub:['brk']}],
+['bdisc','Discs and calipers',['sys'],`Cleveland single-disc brakes on the main wheels only. Fluid pressure makes the caliper squeeze its linings against the disc. No clearance adjustment is needed; when the pedal needs too much travel, the linings are replaced.`,{sub:['brk']}]);
+const SUBS={ctl:{n:'Controls',t:'Flight and engine controls',d:`Every flight control is moved by steel cable, so none of them needs electrical or hydraulic power. Red is aileron, blue is elevator and green is rudder. From the quadrant, cables run through each wing to the carburetor and the propeller governor. Move the sliders to see what each control drives.`},
+ eng:{n:'Engines',t:'Lycoming O-360',d:`A close look at the right engine; the left one is the same except for the pump on the back. Tap a part to read about it. Run it with the throttle, switch the magnetos, and pull carburetor heat to watch the air path change from cold filtered air to air warmed by the exhaust.`},
+ prop:{n:'Propeller',t:'Constant-speed, feathering propeller',d:`You set an RPM with the propeller lever and the governor holds it by changing the blade angle. Change power or airspeed and watch the blades twist to keep RPM constant. Pull the lever all the way back, or lose oil pressure, and the spring and nitrogen charge feather the blades. The diagram below shows the flyweights, pilot valve and hub piston as it happens.`},
+ hyd:{n:'Hydraulics',t:'Hydraulic system',d:`One pump on the left engine supplies about 1,150 psi to move the landing gear and the flaps, gear first. If the left engine is not turning there is no pressure, and the hand pump takes over: 40 or more strokes for the gear, 15 or more for the flaps. A CO2 bottle can blow the gear down once. Stop the left engine in the controls and try to move the gear.`},
+ brk:{n:'Brakes',t:'Brake system',d:`A disc brake on each main wheel, worked by toe pedals on the left set of rudder pedals only. Each pedal has its own master cylinder and its own line to its own wheel. The brake fluid is separate from the gear and flap hydraulics. Press the pedals with the sliders and watch the fluid move and the caliper clamp.`}};
+const TP={};TOPICS.forEach(t=>TP[t[0]]=Object.assign({id:t[0],n:t[1],modes:t[2],d:t[3]},t[4]||{}));
+
+/* ---------- UI ---------- */
+const kt=v=>Math.round(v*.869),sg=(v,u)=>Math.abs(v)<.5?'<span class="z">no change</span>':`<span class="${v>0?'pos':'neg'}">${v>0?'+':'−'}${Math.abs(Math.round(v))} ${u}</span>`;
+const FMT={thr:v=>Math.round(v*100)+'%',ias:v=>`${v} mph (${kt(v)} kt)`,da:v=>v.toLocaleString()+' ft',bank:v=>v===0?'Wings level':`${Math.abs(v)}° ${v>0?'toward good engine':'toward dead engine'}`,wt:v=>v.toLocaleString()+' lb',cg:v=>v<.25?'Forward':v>.75?'Aft':'Mid',aoa:v=>v<.3?'Low (fast cruise)':v>.7?'High (slow, climbing)':'Medium',mr:v=>v?(v>0?'Right':'Left'):'Centred',mp:v=>v?(v>0?'Pull':'Push'):'Neutral',my:v=>v?(v>0?'Right pedal':'Left pedal'):'Centred',pl:v=>v<.04?'Feather':`${Math.round((1800+900*v)/10)*10} RPM`,bl:v=>Math.round(v*100)+'%',br:v=>Math.round(v*100)+'%'};
+const seg=(k,o)=>`<div class="seg" data-k="${k}">${o.map(([x,l])=>`<button data-v="${x}" aria-pressed="${String(S[k])===String(x)}">${l}</button>`).join('')}</div>`;
+const rng=(k,l,min,max,step,lo,hi)=>`<label class="rg"><span class="hd"><span>${l}</span><b data-o="${k}">${FMT[k](S[k])}</b></span><input type="range" data-r="${k}" min="${min}" max="${max}" step="${step}" value="${S[k]}"><span class="row"><span>${lo}</span><span>${hi}</span></span></label>`;
+const U={plane:()=>`<h3>Airplane</h3>${seg('plane',Object.keys(CFGS).map(k=>[k,CFGS[k].name]))}`,eng:()=>`<h3>Engines</h3>${seg('fail',[['none','Both running'],['L','Left failed'],['R','Right failed']])}`,
+ prop:()=>`<h3>Dead engine's propeller</h3>${seg('prop',[['wm','Windmilling'],['fx','Feathered']])}`,
+ thr:()=>rng('thr','Power on the good engine',0,1,.01,'Idle','Takeoff'),ias:()=>rng('ias','Airspeed',50,140,1,'Slow','Fast'),
+ bank:()=>rng('bank','Bank',-5,10,.5,'5° wrong way','10°'),da:()=>rng('da','Density altitude',0,10000,250,'Sea level','10,000 ft'),
+ wt:()=>rng('wt','Weight',CFG.wmin,CFG.wmax,4,'Light','Maximum'),cg:()=>rng('cg','Center of gravity',0,1,.05,'Forward limit','Aft limit'),
+ flap:()=>`<h3>Flaps</h3>${seg('flap',[[0,'Up'],[1,'Half'],[2,'Full']])}`,gear:()=>`<h3>Landing gear</h3>${seg('gear',[[false,'Up'],[true,'Down']])}`,
+ feet:()=>`<h3>Rudder</h3>${seg('feet',[['auto','Pilot holds heading'],['off','Feet off the pedals']])}`};
+const CTL={fail:['plane','eng','thr','ias','feet','prop','bank'],
+ crit:[()=>`<h3>Effect</h3>${seg('fac',[['pf','P-factor'],['as','Slipstream'],['ss','Spiral'],['tq','Torque']])}`,'eng',()=>rng('aoa','Angle of attack',0,1,.05,'Low','High')],
+ vmc:['plane',()=>`<button class="btn" id="cert">Set the published Vmc conditions</button>`,'eng','thr','ias','da','prop','bank','wt','cg','flap','gear'],
+ comb:['plane',()=>`<button class="btn" id="play">${S.play?'Pause the animation':'Play the animation'}</button>`,'ias'],
+ sys:[()=>`<h3>System</h3>${seg('sub',Object.keys(SUBS).map(k=>[k,SUBS[k].n]))}`,()=>`<h3>Skin</h3>${seg('skin',[['x','See-through'],['s','Solid']])}`,()=>({
+  ctl:rng('mr','Yoke: roll',-1,1,.05,'Left','Right')+rng('mp','Yoke: pitch',-1,1,.05,'Push','Pull')+rng('my','Rudder pedals',-1,1,.05,'Left','Right')+rng('thr','Throttles',0,1,.01,'Idle','Full')+rng('pl','Propeller levers',0,1,.01,'Feather','High RPM'),
+  eng:rng('thr','Throttle',0,1,.01,'Idle','Full')+`<h3>Magnetos</h3>${seg('mag',[['off','Off'],['l','Left'],['r','Right'],['both','Both']])}<h3>Carburetor heat</h3>${seg('carb',[[false,'Cold'],[true,'Hot']])}`,
+  prop:rng('ias','Airspeed',50,140,1,'Slow','Fast')+`<h3>Governor oil pressure</h3>${seg('oilp',[['ok','Normal'],['lost','Lost']])}<h3>Propeller rotation</h3>${seg('frz',[[false,'Slow motion'],[true,'Stopped']])}`,
+  hyd:`<h3>Left engine</h3>${seg('leng',[['run','Turning'],['stop','Stopped, feathered']])}`+U.gear()+U.flap()+`<button class="btn" id="hpb">Hand pump: 10 strokes</button><button class="btn" id="co2b">${S.co2?'Reset the CO2 bottle (maintenance)':'Pull the CO2 gear extension ring'}</button>`,
+  brk:rng('bl','Left toe brake',0,1,.01,'Off','Full')+rng('br','Right toe brake',0,1,.01,'Off','Full')+`<h3>Parking brake</h3>${seg('park',[[false,'Off'],[true,'Set']])}`})[S.sub]],
+ perf:['plane','eng','prop','ias','bank','gear','flap','wt','da','thr']};
+const ctlEl=$('#ctl');
+function ctl(){ctlEl.innerHTML=CTL[mode].map(c=>typeof c==='string'?U[c]():c()).join('');}
+const tOK=t=>t[2].includes(mode)&&(mode!=='sys'||t[4].sub.includes(S.sub));
+function chips(){$('#chips').innerHTML=TOPICS.filter(tOK).map(t=>`<button data-p="${t[0]}" aria-pressed="${sel===TP[t[0]]}">${t[1]}</button>`).join('');}
+function info(){const M=MODES[mode],el=$('#info');el.classList.toggle('sel',!!sel);
+ if(mode==='sys'&&!sel){const b=SUBS[S.sub];el.innerHTML=`<h2>${b.t}</h2><p>${b.d}</p><h3>Remember</h3><ul>${M.tips.map(x=>`<li>${x}</li>`).join('')}</ul>`;return;}
+ el.innerHTML=sel?`<h2>${sel.n}</h2><p>${typeof sel.d==='function'?sel.d():sel.d}</p>`:`<h2>${M.t}</h2><p>${M.d}</p><h3>Remember</h3><ul>${M.tips.map(x=>`<li>${x}</li>`).join('')}</ul>`;}
+function sync(){const ctlEl=$('.panel');ctlEl.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(S[b.parentNode.dataset.k])===b.dataset.v));
+ ctlEl.querySelectorAll('[data-r]').forEach(i=>{i.value=S[i.dataset.r];});ctlEl.querySelectorAll('[data-o]').forEach(o=>{o.textContent=FMT[o.dataset.o](S[o.dataset.o]);});}
+function pick(id){const t=TP[id];if(mode==='comb'){if(!t||!t.anim)return;sel=t;animT=0;Object.assign(S,CERT);}else sel=t&&t.modes.includes(mode)&&(mode!=='sys'||t.sub.includes(S.sub))&&sel!==t?t:null;if(sel&&mode==='crit'){S.fac=id;sync();}chips();info();refresh();hooks.look();hooks.focus();}
+function setMode(m){mode=m;sel=null;document.body.dataset.mode=m;$('#modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===m));
+ if(m!=='fail'&&S.feet==='off')S.feet='auto';if(m==='comb'){Object.assign(S,CERT);S.ias=CFG.vmc+4;S.play=true;sel=TP.cC;animT=0;}chips();info();ctl();refresh();hooks.look();if(m==='sys')hooks.sub();else hooks.cam();}
+const conv=v=>v==='true'?true:v==='false'?false:isNaN(+v)?v:+v;
+ctlEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='cert'){Object.assign(S,CERT,{ias:Math.max(S.ias,CFG.vmc)});}
+ else if(b.id==='play'){S.play=!S.play;ctl();}
+ else if(b.id==='hpb'){H_add();}
+ else if(b.id==='co2b'){S.co2=!S.co2;if(S.co2)S.gear=true;ctl();}
+ else if(b.parentNode.dataset.k){const k=b.parentNode.dataset.k;S[k]=conv(b.dataset.v);if(k==='plane'){Object.assign(CFG,CFGS[S.plane]);S.wt=CERT.wt=CFG.wmin;S.ias=CFG.vyse;hud();ctl();info();}if(k==='fac'){sel=TP[S.fac];chips();info();}if(k==='sub'){sel=null;if(S.sub!=='prop'){if(S.pl<.04)S.pl=.67;S.oilp='ok';}chips();info();ctl();refresh();hooks.look();hooks.sub();return;}}
+ sync();refresh();hooks.look();});
+const onIn=e=>{const k=e.target.dataset.r;if(!k)return;S[k]=+e.target.value;document.querySelectorAll(`[data-o="${k}"]`).forEach(o=>{o.textContent=FMT[k](S[k]);});refresh();};ctlEl.addEventListener('input',onIn);$('#gv').addEventListener('input',onIn);
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(b.dataset.p);});
+$('#modes').innerHTML=Object.keys(MODES).map(m=>`<button role="tab" data-m="${m}">${MODES[m].n}</button>`).join('');
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m);});
+
+/* airspeed indicator and slip ball */
+const GA=v=>(clamp(v,40,200)-40)/160*300-150,rot=(id,v)=>$(id).setAttribute('transform',`rotate(${GA(v).toFixed(1)})`);
+function hud(){let h='<svg viewBox="-84 -84 168 196" role="img" aria-label="Airspeed indicator"><circle r="80" fill="#14181c" stroke="#59626b" stroke-width="2"/>';
+ for(let v=40;v<=200;v+=10){const a=GA(v)*D,s=Math.sin(a),c=-Math.cos(a),big=v%20===0;h+=`<line x1="${s*(big?64:68)}" y1="${c*(big?64:68)}" x2="${s*74}" y2="${c*74}" stroke="#fff" stroke-width="${big?2:1}"/>`;if(v%40===0||v===60||v===100)h+=`<text x="${s*52}" y="${c*52+4}" fill="#fff" font-size="12" font-weight="600" text-anchor="middle">${v}</text>`;}
+ const rad=(v,col)=>{const a=GA(v)*D;return`<line x1="${Math.sin(a)*56}" y1="${-Math.cos(a)*56}" x2="${Math.sin(a)*77}" y2="${-Math.cos(a)*77}" stroke="${col}" stroke-width="4"/>`;};
+ h+=rad(CFG.vmc,'#ff3b30')+rad(CFG.vyse,'#3b9bff')+`<text y="30" fill="#b8c2cc" font-size="11" text-anchor="middle">MPH</text>
+ <g id="gvs"><path d="M0-80l-5 9h10z" fill="#fff"/></g><g id="gvm"><path d="M0-80l-6 11h12z" fill="#ff6a13" stroke="#14181c"/></g>
+ <g id="gnd"><path d="M-2.5 10L0-66L2.5 10z" fill="#fff"/></g><circle r="5" fill="#59626b"/>
+ <rect x="-46" y="90" width="92" height="18" rx="9" fill="#14181c" stroke="#59626b" stroke-width="2"/><path d="M-9 90v18M9 90v18" stroke="#fff" stroke-width="1.5"/><circle id="gball" cy="99" r="7.5" fill="#f2f2f2"/></svg>
+ <dl><dt><span style="color:#ff6a13">▲</span> Vmc now</dt><dd id="hvm"></dd><dt>△ Stall</dt><dd id="hvs"></dd><dt>Rudder used</dt><dd id="hrd"></dd><dt>Sideslip</dt><dd id="hsl"></dd><dt>Climb</dt><dd id="hrc"></dd></dl>`;
+ $('#hud').innerHTML=h;}
+hud();
+const FACT=[['thr','Power',s=>FMT.thr(s.thr)],['da','Density altitude',s=>FMT.da(s.da)],['prop','Dead propeller',s=>s.prop==='wm'?'Windmilling':'Feathered'],['cg','CG',s=>FMT.cg(s.cg)],['wt','Weight',s=>FMT.wt(s.wt)],['bank','Bank',s=>s.bank+'°'],['flap','Flaps',s=>['Up','Half','Full'][s.flap]],['gear','Gear',s=>s.gear?'Down':'Up'],['fail','Failed engine',s=>s.fail==='L'?'Left (critical)':'Right']];
+function refresh(){derive();const d=DV,ban=$('#ban');ban.hidden=$('#hud').hidden=mode==='sys';$('#cap').hidden=mode!=='comb'&&mode!=='sys';$('#gv').hidden=!(mode==='sys'&&S.sub==='prop');
+ rot('#gnd',S.ias);rot('#gvs',d.vs);$('#gvm').style.display=d.one?'':'none';if(d.one)rot('#gvm',d.vm);
+ $('#gball').setAttribute('cx',(d.one?d.side*(d.un?30:clamp(S.bank/ZS*.5,-1,1)*Math.min(1,S.thr*1.5)*18):0).toFixed(1));
+ $('#hvm').textContent=d.one?(d.vm<=30?'Under 30 mph':Math.round(d.vm)+' mph'):'n/a';$('#hvs').textContent=Math.round(d.vs)+' mph';
+ $('#hrd').textContent=d.un&&!d.off?'Not enough':Math.round(d.rud*100)+'%';
+ $('#hsl').textContent=d.un?'Out of control':Math.abs(d.slip)<.4?'Zero':`${Math.abs(d.slip).toFixed(0)}° ${d.slip>0?'to dead side':'to good side'}`;
+ $('#hrc').textContent=`${d.roc.v>=0?'+':'−'}${Math.abs(Math.round(d.roc.v/10)*10)} fpm`;
+ let c='',m;
+ if(!d.one){c='idle';m='Both engines running: thrust is balanced, no rudder needed';}
+ else if(d.off){c='bad';m='Feet off the pedals: yawing and rolling toward the dead engine';}
+ else if(d.un){c='bad';m=`Below Vmc (${Math.round(d.vm)} mph): full rudder cannot hold heading. Reduce power, lower the nose`;}
+ else if(S.ias<d.vs){c='warn';m='Below stall speed with asymmetric power: this is how a spin starts';}
+ else if(d.vm<d.vs){c='warn';m=`Heading held, but Vmc (${Math.round(d.vm)} mph) is now below stall speed: the wing quits first`;}
+ else m=`Heading held with ${Math.round(d.rud*100)}% of the rudder`;
+ ban.className='ban '+c;ban.textContent=m;
+ /* Vmc factor table */
+ const fx=$('#fx');fx.hidden=mode!=='vmc'&&mode!=='comb';
+ if(!fx.hidden){let h='<h3>What each factor is doing now</h3>';
+  if(!d.one)h+='<p>Fail an engine to see Vmc. With both running there is no asymmetric thrust and no Vmc.</p>';
+  else{h+=`<table><tr><th>Factor</th><th>Now</th><th class="n">Vmc</th><th class="n">Climb</th></tr>`+FACT.map(([k,l,f])=>{const b=Object.assign({},S,{[k]:CERT[k]}),dv=d.vm-vmc(b),dr=d.roc.v-roc(b).v;
+    return`<tr><td>${l}</td><td>${f(S)}</td><td class="n">${sg(dv,'mph').replace('pos','up').replace('neg','dn')}</td><td class="n">${sg(dr,'fpm').replace('pos','dn').replace('neg','up')}</td></tr>`;}).join('')+
+   `<tr><td colspan="2"><b>Vmc in this configuration</b></td><td class="n" colspan="2">${Math.round(d.vm)} mph (published ${CFG.vmc})</td></tr></table><p class="row">Changes are measured against the published Vmc conditions. Green helps, red hurts.</p>`;
+   const X=h=>36+h/10000*250,Y=v=>132-(v-40)/70*120,pts=[];for(let a=0;a<=10000;a+=1000)pts.push(`${X(a)},${Y(vmc(Object.assign({},S,{da:a}))).toFixed(1)}`);
+   h+=`<h3>Vmc and stall speed as you climb</h3><svg class="chart" viewBox="0 0 300 160" role="img" aria-label="Vmc falls with altitude while stall speed stays the same"><path d="M36 12V132H290" fill="none" stroke="var(--mut)"/>
+   ${[50,70,90,110].map(v=>`<text x="30" y="${Y(v)+4}" text-anchor="end">${v}</text><path d="M36 ${Y(v)}H290" stroke="var(--line)"/>`).join('')}${[0,5000,10000].map(a=>`<text x="${X(a)}" y="148" text-anchor="middle">${a.toLocaleString()} ft</text>`).join('')}
+   <path d="M36 ${Y(d.vs)}H286" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 4"/><polyline points="${pts.join(' ')}" fill="none" stroke="#ff6a13" stroke-width="2.5"/>
+   <circle cx="${X(S.da)}" cy="${Y(d.vm)}" r="5" fill="#ff6a13"/><text x="286" y="${Y(d.vs)-5}" text-anchor="end">Stall</text><text x="${X(1200)}" y="${Y(vmc(Object.assign({},S,{da:1200})))-8}" style="fill:#ff6a13;font-weight:600">Vmc</text></svg>`;}
+  fx.innerHTML=h;}
+ /* climb budget */
+ const bud=$('#bud');bud.hidden=mode!=='perf';
+ if(!bud.hidden){const r=d.roc,row=(l,v,cl)=>`<div class="${cl||''}"><span>${l}</span><b class="${v<0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(Math.round(v/10)*10)} fpm</b></div>`;
+  bud.innerHTML=`<h3>Climb budget</h3><div class="bud">${row(d.one?'One engine, clean, feathered, zero sideslip, at blue line':'Both engines, clean, at best-climb speed',r.base)}${r.parts.map(p=>row(p[0],p[1])).join('')}${row(r.v>=0?'Climb you have left':'You are going down',r.v,'tot')}</div>
+  <p class="row">Sea level, maximum weight is the starting point. The airflow streaks tilt to show the flight path.</p>`;}}
+
+/* ---------- 3D ---------- */
+function init3D(){
+const view=$('#view'),coarse=matchMedia('(pointer:coarse)').matches;
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2.5));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.95;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;view.prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.05,300);
+const oc=new THREE.OrbitControls(cam,R.domElement);oc.enableDamping=true;oc.minDistance=.6;oc.maxDistance=40;oc.maxPolarAngle=PI*.9;oc.enablePan=false;
+const cvs=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+{const c=cvs(512,256),x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);[[0,'#3f7fd0'],[.45,'#bcdcf7'],[.5,'#f4f1e6'],[.56,'#8d9186'],[1,'#5d6058']].forEach(q=>g.addColorStop(...q));x.fillStyle=g;x.fillRect(0,0,512,256);
+ const s=x.createRadialGradient(330,58,0,330,58,64);s.addColorStop(0,'rgba(255,255,255,1)');s.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=s;x.fillRect(0,0,512,256);
+ const es=new THREE.Scene();es.add(new THREE.Mesh(new THREE.SphereGeometry(50,32,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.BackSide})));
+ scene.environment=new THREE.PMREMGenerator(R).fromScene(es,.03).texture;}
+scene.add(new THREE.HemisphereLight(0xdcecff,0x6a5a40,.4));
+const sun=new THREE.DirectionalLight(0xfff4e6,2.2);sun.position.set(4,13,7);sun.castShadow=true;sun.shadow.mapSize.set(coarse?2048:4096,coarse?2048:4096);
+Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:1,far:40});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
+
+const std=(c,r=.4,m=.1,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:m,side:THREE.DoubleSide},o||{}));
+const M={paint:std(0xe9ebed,.36,.1),blade:std(0x24282d,.6,.2),dark:std(0x24282d,.6,.2),tire:std(0x131313,.92,0),metal:std(0xb9c0c7,.3,.8),red:std(0xa3221b,.35,.15),ail:std(0xe5484d),flap:std(0x9b5de5),elev:std(0x3b82f6),rud:std(0x2fa84f)};
+let camTo=null,tgtTo=null;const UP=new THREE.Vector3(0,1,0),P=new THREE.Group();P.rotation.order='YZX';scene.add(P);
+const mk=(g,m)=>{const x=new THREE.Mesh(g,m);x.castShadow=x.receiveShadow=true;return x;};
+const at=(m,p)=>{m.position.set(...p);return m;};
+
+/* lofting, as in the 172 model */
+function loft(rings,o={}){const N=rings[0].length,pos=[],idx=[];rings.forEach(r=>r.forEach(q=>pos.push(q[0],q[1],q[2])));
+ for(let i=0;i<rings.length-1;i++)for(let j=0;j<N;j++){const a=i*N+j,b=i*N+(j+1)%N,c=a+N,d=b+N;idx.push(a,c,b,b,c,d);}
+ if(o.caps)[0,rings.length-1].forEach(i=>{const r=rings[i],c=[0,0,0];r.forEach(q=>{c[0]+=q[0]/N;c[1]+=q[1]/N;c[2]+=q[2]/N;});const k=pos.length/3;pos.push(...c);for(let j=0;j<N;j++)idx.push(k,i*N+j,i*N+(j+1)%N);});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;}
+const camb=(u,m)=>u<.4?m/.16*(.8*u-u*u):m/.36*(.2+.8*u-u*u);
+const yth=(u,t)=>5*t*(.2969*Math.sqrt(u)-.126*u-.3516*u*u+.2843*u**3-.1036*u**4);
+function piece(St,n=24){return loft(St.map(s=>{const T=[],B=[],ua=s.ua||0,ub=s.ub===undefined?1:s.ub;
+ for(let i=0;i<=n;i++){let k=i/n;if(!ua)k*=k;const u=ua+(ub-ua)*k,yc=camb(u,s.m||0),th=Math.max(0,yth(u,s.t));T.push([s.le-u*s.c,(yc+th)*s.c,s.z]);B.push([s.le-u*s.c,(yc-th)*s.c,s.z]);}
+ return T.concat(B.reverse());}),{caps:true});}
+
+/* fuselage: x, top, bottom, half-width, squareness */
+const ST=[[2.78,-.1,-.2,.04,2],[2.72,0,-.32,.16,2],[2.55,.14,-.47,.32,2.2],[2.3,.25,-.58,.44,2.4],[1.9,.35,-.67,.54,2.6],[1.4,.43,-.71,.6,2.8],[1.2,.47,-.72,.61,2.8],[.45,.86,-.73,.62,2.6],[0,.9,-.73,.62,2.6],[-.9,.86,-.72,.6,2.6],[-1.5,.72,-.68,.55,2.5],[-2.4,.5,-.52,.42,2.3],[-3.5,.36,-.3,.27,2.1],[-4.6,.27,-.1,.14,2],[-5.4,.2,.02,.05,2],[-5.5,.16,.08,.02,2]].reverse();
+const interp=k=>{const xs=ST.map(s=>s[0]),ys=ST.map(s=>s[k]),n=xs.length,d=[],m=[];for(let i=0;i<n-1;i++)d[i]=(ys[i+1]-ys[i])/(xs[i+1]-xs[i]);
+ m[0]=d[0];m[n-1]=d[n-2];for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]);
+ return x=>{let i=0;while(i<n-2&&x>xs[i+1])i++;const h=xs[i+1]-xs[i],t=clamp((x-xs[i])/h,0,1),t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*ys[i]+(t3-2*t2+t)*h*m[i]+(-2*t3+3*t2)*ys[i+1]+(t3-t2)*h*m[i+1];};};
+const fT=interp(1),fB=interp(2),fW=interp(3),fN=interp(4),X0=2.78,X1=-5.5;
+const sec=x=>{const T=fT(x),B=fB(x);return{cy:(T+B)/2,h:(T-B)/2,w:fW(x),n:fN(x)};};
+const se=(c,n)=>Math.sign(c)*Math.pow(Math.abs(c),2/n);
+{const NS=180,NR=64,pos=[],uv=[],idx=[];
+ for(let i=0;i<=NS;i++){const x=X0-(X0-X1)*i/NS,s=sec(x);for(let j=0;j<=NR;j++){const th=2*PI*j/NR;pos.push(x,s.cy-s.h*se(Math.cos(th),s.n),s.w*se(Math.sin(th),s.n));uv.push(i/NS,j/NR);}}
+ for(let i=0;i<NS;i++)for(let j=0;j<NR;j++){const a=i*(NR+1)+j,b=a+1,c=a+NR+1,d=c+1;idx.push(a,c,b,b,c,d);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ /* paint and windows, drawn in (station, angle-around) space */
+ const Wd=4096,H=1024,c=cvs(Wd,H),x=c.getContext('2d');
+ const vAt=(px,y,L)=>{const s=sec(px),yp=clamp((y-s.cy)/s.h,-.985,.985),v=Math.acos(-Math.sign(yp)*Math.pow(Math.abs(yp),s.n/2))/(2*PI);return L?1-v:v;};
+ const pt=(px,y,L)=>[(X0-px)/(X0-X1)*Wd,(1-vAt(px,y,L))*H];
+ const poly=(q,col)=>{x.fillStyle=col;x.beginPath();q.forEach((p,i)=>{const a=pt(...p);i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]);});x.closePath();x.fill();};
+ x.fillStyle='#e9ebed';x.fillRect(0,0,Wd,H);
+ const ys=px=>px>-1.5?-.1:-.1+(-1.5-px)/3.9*.22,band=(a,b,h0,h1,col)=>[0,1].forEach(L=>{const q=[];for(let px=a;px>=b;px-=.06)q.push([px,ys(px)+h1,L]);for(let px=b;px<=a;px+=.06)q.push([px,ys(px)+h0,L]);poly(q,col);});
+ band(2.66,-5.3,-.07,.07,'#a3221b');band(2.5,-5.3,-.15,-.11,'#24282d');
+ const glass='#18232d';
+ poly([[1.15,.44,0],[.52,.42,0],[.4,.8,0],[.4,.8,1],[.52,.42,1],[1.15,.44,1]],glass);
+ [0,1].forEach(L=>{poly([[.32,.42,L],[-.3,.42,L],[-.3,.8,L],[.26,.8,L]],glass);poly([[-.39,.42,L],[-1.15,.45,L],[-.92,.77,L],[-.39,.8,L]],glass);});
+ x.fillStyle='#e9ebed';x.fillRect((X0-1.15)/(X0-X1)*Wd,H/2-5,(1.15-.4)/(X0-X1)*Wd,10);
+ const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();
+ M.fus=std(0xffffff,.34,.1,{map:t});P.add(mk(g,M.fus));
+ const cap=(px,r)=>{const m=mk(new THREE.SphereGeometry(r,20,14),M.paint);const s=sec(px);m.position.set(px,s.cy,0);P.add(m);};cap(X0-.03,.075);cap(X1+.02,.04);}
+
+/* wings: built once per side inside a mirrored group */
+const WY=-.5,DIH=5*D,LE=.55,CH=1.7,HU=.76,HX=LE-HU*CH,HY=camb(HU,.02)*CH;
+const ws=(z,o)=>Object.assign({z,le:LE,c:CH,t:.15,m:.02},o);
+const hingeX=(par,hx,hy,geo,mat)=>{const g=new THREE.Group();g.position.set(hx,hy,0);geo.translate(-hx,-hy,0);g.add(mk(geo,mat));par.add(g);return g;};
+const wings=[1,-1].map(s=>{const G=new THREE.Group();G.scale.z=s;G.position.y=WY;const Dg=new THREE.Group();Dg.rotation.x=-DIH;G.add(Dg);P.add(G);
+ const full=(a,b)=>Dg.add(mk(piece([ws(a),ws(b)]),M.paint)),cut=(a,b)=>Dg.add(mk(piece([ws(a,{ub:HU}),ws(b,{ub:HU})]),M.paint));
+ full(0,.62);cut(.62,1.55);full(1.55,2.35);cut(2.35,5.4);
+ Dg.add(mk(piece([ws(5.4),ws(5.52,{le:LE-.05,c:CH-.12,t:.14}),ws(5.6,{le:LE-.18,c:CH-.42,t:.12}),ws(5.65,{le:LE-.4,c:CH-.95,t:.08})]),M.paint));
+ const sf=(a,b,m)=>hingeX(Dg,HX,HY,piece([ws(a,{ua:HU}),ws(b,{ua:HU})],8),m);
+ return{fi:sf(.63,1.54,M.flap),fo:sf(2.36,3.3,M.flap),ail:sf(3.31,5.39,M.ail)};});
+/* horizontal tail */
+const HXE=-5.1,hs=(z,o)=>{const f=z/1.95;return Object.assign({z,le:-4.45-.15*f,c:1.15-.35*f,t:.09,m:0},o);},eua=z=>{const s=hs(z);return(s.le-HXE)/s.c;};
+const elevs=[1,-1].map(s=>{const G=new THREE.Group();G.scale.z=s;G.position.y=.3;P.add(G);
+ G.add(mk(piece([hs(0,{ub:eua(0)}),hs(1.85,{ub:eua(1.85)})]),M.paint));
+ const a=hs(1.85),b=hs(1.93),c=hs(1.98);G.add(mk(piece([a,Object.assign(b,{le:b.le-.1,c:b.c-.28}),Object.assign(c,{le:c.le-.3,c:c.c-.6,t:.07})]),M.paint));
+ return hingeX(G,HXE,0,piece([hs(.12,{ua:eua(.12)}),hs(1.84,{ua:eua(1.84)})],8),M.elev);});
+/* fin and rudder: a wing stood on end */
+const HXR=-5.15,FG=new THREE.Group();FG.position.y=.2;FG.rotation.x=-PI/2;P.add(FG);
+const fs0=h=>{const f=h/1.5;return{z:h,le:-4.1-.8*f,c:1.65-.85*f,t:.09,m:0};},FS=[fs0(0),fs0(1.5),Object.assign(fs0(1.57),{le:-5,c:.62}),Object.assign(fs0(1.62),{le:-5.1,c:.3,t:.07})];
+FG.add(mk(piece(FS.map(s=>Object.assign({},s,{ub:(s.le-HXR)/s.c}))),M.paint));
+const rudder=hingeX(FG,HXR,0,piece(FS.map((s,i)=>Object.assign({},s,{z:i?s.z:.32,ua:(s.le-HXR)/s.c})),8),M.rud);
+
+/* nacelles, propellers, gear */
+const YN=-.25,XP=1.8,NP=[[.02,-1.6],[.12,-1.25],[.24,-.65],[.33,0],[.37,.6],[.37,1.15],[.34,1.38],[.27,1.48],[.1,1.5]].map(q=>new THREE.Vector2(q[0],q[1]));
+const bladeG=(()=>{const rings=[];for(let i=0;i<=12;i++){const f=i/12,r=.1+.82*f,c=(.05+.085*Math.sin(PI*Math.pow(f,.6)))*(f>.97?.6:1),th=(52-34*f)*D,tk=.035-.025*f,ring=[];
+ for(let j=0;j<12;j++){const a=2*PI*j/12,u=c*Math.cos(a),v=tk/2*Math.sin(a);ring.push([u*Math.sin(th)+v*Math.cos(th),r,u*Math.cos(th)-v*Math.sin(th)]);}rings.push(ring);}return loft(rings,{caps:true});})();
+const props=[1,-1].map(s=>{const n=mk(new THREE.LatheGeometry(NP,40),M.paint);n.rotation.z=-PI/2;n.scale.x=1.12;n.position.set(.15,YN,s*YE);P.add(n);
+ const inl=new THREE.Mesh(new THREE.RingGeometry(.12,.24,32),M.dark);inl.rotation.y=PI/2;inl.position.set(1.652,YN,s*YE);P.add(inl);
+ const g=new THREE.Group();g.position.set(XP,YN,s*YE);P.add(g);
+ const sp=mk(new THREE.LatheGeometry([[.13,-.14],[.13,0],[.11,.12],[.06,.24],[.001,.3]].map(q=>new THREE.Vector2(q[0],q[1])),28),M.red);sp.rotation.z=-PI/2;g.add(sp);
+ const bl=[0,1].map(k=>{const pv=new THREE.Group();pv.rotation.x=k*PI;const b=mk(bladeG,M.blade);pv.add(b);g.add(pv);return b;});
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(.93,48),new THREE.MeshBasicMaterial({color:0x1a1a1a,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));disc.rotation.y=PI/2;disc.position.x=.02;g.add(disc);
+ return{g,bl,disc,ang:s,rpm:20,fe:0};});
+const leg=(pos,len)=>{const g=new THREE.Group();g.position.set(...pos);g.add(at(mk(new THREE.CylinderGeometry(.035,.035,len,12),M.metal),[0,-len/2,0]));
+ g.add(at(mk(new THREE.TorusGeometry(.14,.085,14,28),M.tire),[0,-len,0]));const h=mk(new THREE.CylinderGeometry(.09,.09,.1,20),M.metal);h.rotation.x=PI/2;h.position.y=-len;g.add(h);P.add(g);return g;};
+const legs=[leg([2,-.62,0],.72),leg([-.05,YN-.25,YE],.82),leg([-.05,YN-.25,-YE],.82)];
+
+/* force arrows and labels */
+const ARR=[],tags=[],tag=()=>{const el=document.createElement('div');el.className='tag';el.hidden=true;view.appendChild(el);return el;};
+const basic=(c,o)=>new THREE.MeshBasicMaterial(Object.assign({color:c},o||{}));
+function arrow(col,par){const g=new THREE.Group(),m=basic(col),sh=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1,12),m),hd=new THREE.Mesh(new THREE.ConeGeometry(.12,.32,16),m),el=tag(),a={g,el,tip:new THREE.Vector3(),on:false};
+ sh.geometry.translate(0,.5,0);g.add(sh,hd);(par||P).add(g);const v=new THREE.Vector3();
+ ARR.push(a);a.set=(from,dir,len,text)=>{a.on=g.visible=len>.08;if(!a.on)return;len=Math.max(len,.4);g.position.set(...from);v.set(...dir).normalize();g.quaternion.setFromUnitVectors(UP,v);sh.scale.y=len-.3;hd.position.y=len-.16;
+  a.tip.set(...from).addScaledVector(v,len);if(el.textContent!==text)el.textContent=text;};
+ tags.push(a);return a;}
+const AR={thr:[arrow(0x2fa84f),arrow(0x2fa84f)],drag:arrow(0xe5484d),rud:arrow(0x3b82f6),lift:arrow(0x9b5de5),sl:[arrow(0x9b5de5),arrow(0x9b5de5)]};
+const cgBall=new THREE.Mesh(new THREE.SphereGeometry(.09,20,14),basic(0xf2c230));P.add(cgBall);const cgTag={el:tag(),tip:new THREE.Vector3(),on:true};cgTag.el.textContent='CG';tags.push(cgTag);
+const deadTag={el:tag(),tip:new THREE.Vector3(),on:false};tags.push(deadTag);
+/* yaw arrow over the cabin */
+const yawA=new THREE.Group();{const m=basic(0xff6a13),t=new THREE.Mesh(new THREE.TorusGeometry(1.7,.045,8,40,1.3),m);t.rotation.set(PI/2,0,-.65);const h=new THREE.Mesh(new THREE.ConeGeometry(.13,.34,16),m);
+ h.position.set(1.7*Math.cos(.65),0,1.7*Math.sin(.65));h.quaternion.setFromUnitVectors(UP,new THREE.Vector3(-Math.sin(.65),0,Math.cos(.65)));yawA.add(t,h);yawA.position.set(0,1.25,0);P.add(yawA);}
+const yawTag={el:tag(),tip:new THREE.Vector3(),on:false};yawTag.el.textContent='Yaw toward the dead engine';tags.push(yawTag);
+/* critical-engine extras */
+const CR={pf:new THREE.Group(),as:new THREE.Group(),ss:new THREE.Group(),tq:new THREE.Group()};Object.values(CR).forEach(g=>P.add(g));
+const halves=props.map((p,i)=>{const h=new THREE.Mesh(new THREE.CircleGeometry(.93,32,PI/2,PI),basic(0xff6a13,{transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide}));h.rotation.y=PI/2;h.position.set(XP+.04,YN,(i?-1:1)*YE);CR.pf.add(h);return h;});
+const bars=[0,1].map(i=>{const b=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,1),basic(i?0x7fb2ef:0xff6a13));P.add(b);const t={el:tag(),tip:new THREE.Vector3(),on:false};tags.push(t);return{b,t};});
+const descTag={el:tag(),tip:new THREE.Vector3(XP,YN+.2,YE+1.1),on:false};descTag.el.textContent='Descending blade: more thrust';tags.push(descTag);
+const helix=[1,-1].map(s=>{const pts=[];for(let i=0;i<=90;i++){const f=i/90,a=f*PI*2.5-PI*.25,r=.75+1.15*f;pts.push(new THREE.Vector3(XP-.2-f*7,YN+r*Math.cos(a)*.75+f*.9,s*YE+r*Math.sin(a)));}
+ const cv=new THREE.CatmullRomCurve3(pts),col=s>0?0x9aa3ad:0x2fa84f;CR.ss.add(new THREE.Mesh(new THREE.TubeGeometry(cv,160,.03,8,false),basic(col,{transparent:true,opacity:.75})));
+ const beads=[];for(let i=0;i<10;i++){const b=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),basic(0xffffff));CR.ss.add(b);beads.push(b);}return{cv,beads};});
+const ssTag={el:tag(),tip:new THREE.Vector3(-5,1.6,-.3),on:false};ssTag.el.textContent='Left spiral strikes the fin';tags.push(ssTag);
+[1,-1].forEach(s=>{const g=new THREE.Group(),m=basic(0xf2c230);g.rotation.y=PI/2;g.position.set(1.1,YN,s*YE);const t=new THREE.Mesh(new THREE.TorusGeometry(.62,.04,8,40,4.2),m);g.add(t);
+ const h=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,16),m);h.position.set(.62,-.1,0);h.rotation.z=PI;g.add(h);CR.tq.add(g);});
+const tqTag={el:tag(),tip:new THREE.Vector3(1.1,YN+.9,-YE),on:false};tqTag.el.textContent='Reaction rolls the airplane left';tags.push(tqTag);
+const armBar=new THREE.Mesh(new THREE.BoxGeometry(1,.045,.045),basic(0x3b82f6));P.add(armBar);const armTag={el:tag(),tip:new THREE.Vector3(),on:false};armTag.el.textContent='Rudder arm';tags.push(armTag);
+/* ---------- see-through systems ---------- */
+const SYS=new THREE.Group();SYS.visible=false;P.add(SYS);const PARTS={},PICK=[],SKIN=[M.paint,M.fus,M.red];
+const part=id=>PARTS[id]||(PARTS[id]={mats:[],objs:[],c:{}});
+const glow=m=>{m.emissive.setHex(0xff6a13);m.emissiveIntensity=0;return m;};
+const pm=(id,c)=>{const p=part(id);if(!p.c[c]){p.c[c]=glow(std(c,.5,.3));p.mats.push(p.c[c]);}return p.c[c];};
+const reg=(id,mesh,par)=>{mesh.userData.part=id;mesh.userData.int=true;part(id).objs.push(mesh);PICK.push(mesh);(par||SYS).add(mesh);return mesh;};
+const sbox=(id,c,sz,pos,par)=>reg(id,at(mk(new THREE.BoxGeometry(...sz),pm(id,c)),pos),par);
+const scyl=(id,c,r,len,ax,pos,par)=>{const m=mk(new THREE.CylinderGeometry(r,r,len,20),pm(id,c));if(ax==='x')m.rotation.z=PI/2;if(ax==='z')m.rotation.x=PI/2;return reg(id,at(m,pos),par);};
+const stube=(id,c,pts,r=.013)=>reg(id,mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q=>new THREE.Vector3(...q)),false,'catmullrom',.12),pts.length*12,r,8,false),pm(id,c)));
+const ext=(id,mats,objs)=>{const p=part(id);mats.forEach(m=>p.mats.push(glow(m)));objs.forEach(o=>o.traverse(x=>{if(x.isMesh&&x.geometry.type!=='CircleGeometry'){x.userData.part=id;PICK.push(x);p.objs.push(x);}}));};
+ext('rud',[M.rud],[rudder]);ext('ail',[M.ail],wings.map(w=>w.ail));ext('elev',[M.elev],elevs);ext('flap',[M.flap],[].concat(...wings.map(w=>[w.fi,w.fo])));ext('gear',[M.metal,M.tire],legs);ext('prop',[M.blade],props.map(p=>p.g));
+const BG=new THREE.SphereGeometry(.022,10,8),FLOW=[],crv=pts=>new THREE.CatmullRomCurve3(pts.map(q=>new THREE.Vector3(...q)),false,'catmullrom',.12);
+const stubeP=(id,c,pts,r,par)=>reg(id,mk(new THREE.TubeGeometry(crv(pts),pts.length*12,r||.013,8,false),pm(id,c)),par);
+const flow=(sub,pts,col,on,sp,n,par,sc)=>{const cv=crv(pts),bd=[];for(let i=0;i<(n||6);i++){const m=new THREE.Mesh(BG,basic(col));if(sc)m.scale.setScalar(sc);m.visible=false;(par||SYS).add(m);bd.push(m);}FLOW.push({sub,cv,bd,on,sp:sp||.5});};
+const G={rpm:2400,beta:20,valve:0,state:'on',q:0,sup:1,fth:false},H={g:0,f:0,n:0},CAL=[];
+/* governor cutaway, drawn about four times real size on a pedestal above the engine so the inside can be seen */
+const GOVS=[],STG=[],stag=(txt,obj,dy,dx)=>{const el=tag();el.textContent=txt;STG.push({el,obj,dy:dy||0,dx:dx||0});};
+const govBuild=(s,y,z)=>{const gg=new THREE.Group();gg.position.set(1.12,y+.44,z);SYS.add(gg);
+ const tm=(c,op)=>{const m=glow(std(c,.4,.2,{transparent:true,opacity:op,depthWrite:false}));part('gov').mats.push(m);return m;};
+ const cy=(c,r,h,pos,par,sg,open)=>reg('gov',at(mk(new THREE.CylinderGeometry(r,r,h,sg||20,1,!!open),c.isMaterial?c:pm('gov',c)),pos),par||gg);
+ const bx=(c,sz,pos,par)=>reg('gov',at(mk(new THREE.BoxGeometry(...sz),pm('gov',c)),pos),par||gg);
+ const shell=cy(tm(0x8fb4e8,.14),.112,.42,[0,0,0],gg,28,true);cy(0x5a6068,.116,.012,[0,.216,0]);cy(0x5a6068,.116,.012,[0,-.216,0]);cy(0x8d949b,.022,.15,[0,-.29,0]);
+ /* flyweights on the engine-driven carrier */
+ const rot=new THREE.Group();gg.add(rot);const car=cy(0x8d949b,.066,.01,[0,.03,0],rot);
+ const fw=[1,-1].map(d=>{const f=new THREE.Group();f.position.set(d*.062,.04,0);rot.add(f);bx(0x4a5058,[.014,.07,.022],[0,.035,0],f);reg('gov',at(mk(new THREE.SphereGeometry(.021,14,10),pm('gov',0x2a2e33)),[0,.075,0]),f);bx(0x4a5058,[.046,.01,.022],[-d*.023,0,0],f);return{f,d};});
+ /* pilot valve: rod, head the flyweight toes lift, and two lands inside a ported sleeve */
+ const pv=new THREE.Group();gg.add(pv);cy(0xd9dde2,.007,.24,[0,-.06,0],pv);cy(0xd9dde2,.03,.008,[0,.06,0],pv);const land=cy(0xf2c230,.0165,.018,[0,-.09,0],pv);cy(0xf2c230,.0165,.018,[0,-.15,0],pv);
+ cy(tm(0x3b82f6,.55),.015,.042,[0,-.12,0],pv);const red=cy(tm(0xe5484d,.6),.015,1,[0,0,0]);cy(tm(0xffffff,.2),.019,.17,[0,-.105,0],gg,20,true);
+ /* speeder spring and the seat the propeller lever moves */
+ const st=new THREE.Group();gg.add(st);cy(0x3b82f6,.034,.01,[0,0,0],st);cy(0x3b82f6,.006,.1,[0,.05,0],st);
+ const sr=[];for(let i=0;i<6;i++){const r=reg('gov',mk(new THREE.TorusGeometry(.022,.0045,6,18),pm('gov',0xb9c0c7)),gg);r.rotation.x=PI/2;sr.push(r);}
+ const lev=new THREE.Group();lev.position.set(0,.24,0);gg.add(lev);bx(0x3b82f6,[.14,.014,.02],[.05,0,0],lev);
+ /* gear pump and relief valve */
+ const gears=[[-.039,1],[-.083,-1]].map(([yy,dir])=>{const g=new THREE.Group();g.position.set(-.07,yy,0);gg.add(g);const c=reg('gov',mk(new THREE.CylinderGeometry(.016,.016,.024,16),pm('gov',0xc98a2b)),g);c.rotation.x=PI/2;
+  for(let i=0;i<6;i++){const t=bx(0xc98a2b,[.012,.007,.024],[Math.cos(i*PI/3)*.019,Math.sin(i*PI/3)*.019,0],g);t.rotation.z=i*PI/3;}return{g,dir};});
+ const pump=reg('gov',at(mk(new THREE.BoxGeometry(.064,.1,.03),tm(0x8d949b,.22)),[-.07,-.061,0]),gg);const rv=cy(0xf2c230,.012,.03,[-.072,-.061,.06]);rv.rotation.z=PI/2;
+ /* oil passages */
+ const SP=[[-.105,-.36,0],[-.105,-.2,0],[-.105,-.075,0],[-.095,-.061,0]],RP=[[-.04,-.061,.005],[-.04,-.061,.06],[-.105,-.061,.06],[-.105,-.061,.005]],DP=[[-.019,-.12,0],[-.045,-.14,0],[-.05,-.2,0],[-.05,-.36,0]],
+  LP=[[.019,-.09,0],[.08,-.09,0],[.125,-.14,0],[.3,-.33,0],[.335,-.37,0],[.37,-.425,0],[.43,-.44,0],[.6,-.44,0],[.78,-.44,0]];
+ stubeP('pline',0xff9f1c,SP,.011,gg);stubeP('pline',0xe5484d,[[-.045,-.061,0],[-.032,-.061,0],[-.019,-.061,0]],.009,gg);stubeP('pline',0xe5484d,RP,.006,gg);stubeP('pline',0x3b82f6,DP,.009,gg);
+ const lm=glow(std(0x9aa3ad,.5,.3));part('pline').mats.push(lm);reg('pline',mk(new THREE.TubeGeometry(crv(LP),LP.length*12,.013,8,false),lm),gg);
+ flow('prop',SP,0xffffff,()=>G.sup,.9,4,gg,.55);flow('prop',RP,0xffffff,()=>G.sup&&G.q>-.5?1:0,1.3,4,gg,.35);flow('prop',DP,0xffffff,()=>G.q>.5?1:0,1,4,gg,.5);flow('prop',LP,0xffffff,()=>G.q<-.5?1:G.q>.5?-1:0,.45,14,gg,.75);
+ GOVS.push({rot,fw,pv,red,land,st,sr,lev,gears,lm,i:s>0?0:1});
+ if(s>0){const mid=new THREE.Object3D();mid.position.set(.24,-.26,0);gg.add(mid);stag('Governor cutaway, enlarged',shell,.27);stag('Flyweights',car,.07,-.2);stag('Pilot valve',land,0,.16);stag('Gear pump and relief valve',pump,-.03,-.24);stag('Oil line to the hub',mid,.05,.12);}};
+/* engines: Lycoming O-360 / O-320 layout, one in each nacelle */
+[1,-1].forEach(s=>{const z=s*YE,y=YN,e=(id,c,sz,q)=>sbox(id,c,sz,[q[0],y+q[1],z+q[2]]),tb=(id,c,pts,r)=>stubeP(id,c,pts.map(q=>[q[0],y+q[1],z+q[2]]),r),fl=(sub,pts,col,on,sp)=>flow(sub,pts.map(q=>[q[0],y+q[1],z+q[2]]),col,on,sp,5);
+ e('engs',0x9aa1a8,[.74,.22,.2],[.97,0,0]);scyl('engs',0x9aa1a8,.075,.3,'x',[1.47,y,z]);e('engs',0x7d848b,[.09,.27,.25],[.57,0,0]);scyl('engs',0x5a6068,.16,.025,'x',[1.6,y,z]);
+ [.8,1.13].forEach(x=>[1,-1].forEach(d=>{scyl('cyl',0x4a4f55,.072,.17,'z',[x,y,z+d*.185]);for(let f=0;f<7;f++)scyl('cyl',0x7b8188,.105,.008,'z',[x,y,z+d*(.12+f*.022)]);
+  sbox('cyl',0x7b8188,[.2,.2,.06],[x,y,z+d*.3]);sbox('cyl',0x2a2e33,[.17,.1,.03],[x,y+.03,z+d*.34]);
+  [1,-1].forEach(v=>{scyl('plug',0xf2f2f2,.013,.07,'y',[x+.04,y+v*.13,z+d*.3]);const md=v<0?d:-d;
+   tb('mag',md<0?0x2fa84f:0x3b82f6,[[.5,.07,md*.08],[.62,v*.17,d*.12],[x+.04,v*.18,d*.25],[x+.04,v*.16,d*.3]],.006);});
+  tb('carb',0x8d949b,[[.95,-.17,0],[x,-.14,d*.1],[x,-.08,d*.27]],.018);
+  tb('exh',0x7a4a2a,d===s?[[x,-.1,d*.3],[x-.04,-.22,d*.3],[.6,-.22,s*.24]]:[[x,-.1,d*.3],[x-.03,-.23,d*.24],[.72,-.3,0],[.6,-.24,s*.2]],.022);}));
+ [-1,1].forEach(md=>scyl('mag',md<0?0x2fa84f:0x3b82f6,.045,.11,'x',[.49,y+.07,z+md*.08]));
+ e('oil',0x5a6068,[.5,.07,.17],[1,-.145,0]);e('oil',0xc9cfd6,[.13,.13,.035],[.78,.02,-s*.355]);tb('oil',0x2a2e33,[[.6,-.1,-s*.1],[.66,-.02,-s*.3],[.74,.02,-s*.34]],.012);
+ e('carb',0x5a6068,[.13,.09,.13],[.95,-.22,0]);
+ e('cheat',0x3a3f45,[.16,.08,.15],[.95,-.305,0]);scyl('cheat',0xd9dde2,.065,.03,'x',[1.6,y-.28,z]);tb('cheat',0x6ea8dc,[[1.58,-.28,0],[1.3,-.3,0],[1.03,-.305,0]],.035);
+ scyl('cheat',0xc96a2b,.05,.2,'x',[.68,y-.26,z+s*.15]);tb('cheat',0xc96a2b,[[.68,-.27,s*.13],[.8,-.34,s*.08],[.9,-.33,s*.04]],.022);
+ fl('eng',[[1.58,-.28,0],[1.3,-.3,0],[1.03,-.305,0],[.95,-.24,0]],0x9fd0ff,()=>S.mag!=='off'&&!S.carb?1:0,.9);fl('eng',[[.6,-.26,s*.2],[.68,-.27,s*.13],[.8,-.34,s*.08],[.9,-.33,s*.04],[.95,-.24,0]],0xffa040,()=>S.mag!=='off'&&S.carb?1:0,.9);
+ scyl('exh',0x55504a,.055,.75,'x',[.1,y-.2,z+s*.2]);
+ scyl('acc',0xff9f1c,.055,.17,'x',[1.37,y-.14,z-.13]);scyl('acc',0x4a5058,.05,.17,'x',[1.37,y-.14,z+.13]);
+ scyl(s<0?'hpump':'acc',s<0?0x9b5de5:0xf2c230,.06,.15,'x',[.45,y-.02,z]);
+ scyl('gov',0x3b82f6,.036,.11,'x',[.47,y-.13,z]);govBuild(s,y,z);
+ scyl('mount',0x3a3f45,.33,.012,'x',[.22,y,z]);[1,-1].forEach(u=>[1,-1].forEach(v=>tb('mount',0xd9dde2,[[.22,u*.22,v*.22],[.4,u*.15,v*.16],[.55,u*.09,v*.1]],.012)));
+ /* engine control cables */
+ [0x15171a,0x3b82f6,0xe5484d].forEach((c,i)=>stubeP('ectl',c,[[1.02,.02,s*.03],[1,-.5+i*.025,s*.22],[.38,-.52+i*.025,s*.62],[.32,y-.06+i*.025,s*1.6],[.42,y-.2+i*.02,z-s*.1],[i===1?.47:.9,y-(i===1?.17:.24),z]],.009));
+ /* flight control cables */
+ stubeP('rud',0x2fa84f,[[1.5,-.5,s*.2],[0,-.66,s*.12],[-2.5,-.42,s*.08],[-4.9,.05,s*.05],[-5.2,.22,s*.14]]);
+ stubeP('ail',0xe5484d,[[1.2,-.52,s*.1],[.1,-.6,s*.45],[-.45,-.46,s*.7],[-.5,-.2,s*3.2],[-.52,-.1,s*4.3],[HX+.02,-.09,s*4.3]]);
+ scyl('yoke',0x4a5058,.016,.75,'y',[1.2,-.15,s*.32]);
+ /* hydraulics to each main gear, and the brake on it */
+ const gp=[[1,-.5,0],[.5,-.58,s*.3],[.05,-.5,s*.62],[-.05,-.42,s*1.5],[-.05,y-.22,z]];stubeP('hline',0x9b5de5,gp);flow('hyd',gp,0xffffff,()=>H.g,.8);scyl('gact',0x9b5de5,.032,.24,'y',[-.05,y-.3,z]);
+ const lg=legs[s>0?1:2],zc=-.32+s*.09,bp=[[1.69,-.36,zc],[1.74,-.5,zc],[1.2,-.67,zc],[.2,-.62,s*.5],[0,-.47,s*1.5],[-.05,y-.28,z+.06]];
+ scyl('bmc',0xb9c0c7,.02,.15,'x',[1.62,-.36,zc]);scyl('bmc',0xd62f2f,.012,.06,'x',[1.52,-.36,zc]);stubeP('bline',0xd62f2f,bp,.011);flow('brk',bp,0xffffff,()=>S.park?0:s<0?S.bl:S.br,.7);
+ stubeP('bline',0xd62f2f,[[0,-.04,.06],[0,-.55,.07],[0,-.72,.1]],.011,lg);scyl('bdisc',0xb9c0c7,.118,.012,'z',[0,-.82,.105],lg);
+ const cm=std(0x7a1f1f,.5,.3);PARTS.bdisc.mats.push(glow(cm));const cal=reg('bdisc',at(mk(new THREE.BoxGeometry(.06,.075,.06),cm),[0,-.72,.105]),lg);CAL.push({m:cm,s});
+ stubeP('bres',0xd62f2f,[[2.15,-.3,-.3],[1.9,-.34,zc],[1.7,-.35,zc]],.007);});
+[0,.05].forEach(d=>stubeP('elev',0x3b82f6,[[1.2,-.5+d,0],[0,-.67+d,0],[-2.5,-.44+d,0],[-4.8,.12+d,0],[-5.14,.28+d,0]]));
+/* propeller hub cutaway: turns with the propeller. Oil aft of the piston, spring and nitrogen ahead of it; the fork moves a pin on each blade butt */
+props.forEach((p,pi)=>{const g=p.g,tm=(c,o)=>{const m=glow(std(c,.4,.2,{transparent:true,opacity:o,depthWrite:false}));part('dome').mats.push(m);return m;},add=(m,par)=>reg('dome',m,par||g);
+ const xc=(r,len,m,open)=>{const q=mk(new THREE.CylinderGeometry(r,r,len,28,1,!!open),m);q.rotation.z=PI/2;return q;};
+ add(mk(new THREE.CylinderGeometry(.058,.058,.21,24),tm(0xd9dde2,.45)));add(at(xc(.07,.215,tm(0xd9dde2,.22),true),[.205,0,0]));add(at(xc(.07,.008,pm('dome',0x8d949b)),[.315,0,0]));add(at(xc(.07,.008,pm('dome',0x8d949b)),[.096,0,0]));
+ add(at(mk(new THREE.CylinderGeometry(.008,.008,.03,10),pm('dome',0xf2c230)),[.325,.045,0])).rotation.z=PI/2;
+ const oil=add(xc(.064,1,tm(0xe5484d,.6))),n2=add(xc(.064,1,tm(0xf2c230,.4))),pg=new THREE.Group();g.add(pg);
+ const pis=add(at(xc(.066,.016,pm('dome',0x3a3f45)),[.2,0,0]),pg);add(at(xc(.011,.2,pm('dome',0xb9c0c7)),[.1,0,0]),pg);const fork=add(at(mk(new THREE.BoxGeometry(.014,.2,.15),pm('dome',0xff9f1c)),[0,0,0]),pg);
+ const rings=[];for(let i=0;i<7;i++){const r=add(mk(new THREE.TorusGeometry(.046,.006,6,20),pm('dome',0xb9c0c7)));r.rotation.y=PI/2;rings.push(r);}
+ let pin;p.bl.forEach(b=>{add(at(mk(new THREE.CylinderGeometry(.036,.036,.09,18),pm('dome',0x5a6068)),[0,.075,0]),b);pin=add(at(mk(new THREE.SphereGeometry(.016,12,10),pm('dome',0xff6a13)),[0,.085,-.055]),b);});
+ p.hub={oil,n2,pg,rings};
+ if(!pi){stag('Oil: toward low pitch',oil,.13);stag('Spring + nitrogen: toward feather',n2,-.13);stag('Piston',pis,.2);stag('Fork and blade pins',fork,-.2);}});
+stag('Governor: real size and place',PARTS.gov.objs[0],-.1);
+/* hydraulic powerpack, selectors, hand pump, CO2 */
+sbox('hres',0x9b5de5,[.16,.12,.2],[1,-.45,0]);scyl('hres',0xc9a9f0,.055,.14,'y',[1,-.3,.14]);stubeP('hres',0xc9a9f0,[[1,-.37,.14],[1,-.42,.1],[1,-.44,.06]],.012);
+const HSEL=[-1,1].map(s=>{const g=new THREE.Group();g.position.set(.93,-.12,s*.06);SYS.add(g);scyl('hsel',0xb9c0c7,.008,.12,'x',[-.06,0,0],g);reg('hsel',at(mk(s<0?new THREE.TorusGeometry(.022,.01,8,16):new THREE.BoxGeometry(.02,.012,.05),pm('hsel',0xf2f2f2)),[-.12,0,0]),g);return g;});
+const hand=scyl('hand',0xd62f2f,.018,.26,'y',[.9,-.22,0]);
+const pumpP=[[.45,YN-.02,-YE],[.1,YN-.1,-YE],[0,-.42,-1.5],[.1,-.5,-.62],[.6,-.56,-.2],[1,-.5,0]],noseP=[[1,-.5,0],[1.5,-.6,0],[1.95,-.6,0]],flapP=[[1,-.5,0],[0,-.64,0],[HX+.15,-.56,0]];
+stubeP('hline',0x9b5de5,pumpP);flow('hyd',pumpP,0xffffff,()=>S.leng==='run'&&(H.g||H.f)?1:0,.8,8);stubeP('hline',0x9b5de5,noseP);flow('hyd',noseP,0xffffff,()=>H.g,.9,4);stubeP('hline',0x9b5de5,flapP);flow('hyd',flapP,0xffffff,()=>H.f,.9,5);
+scyl('gact',0x9b5de5,.032,.24,'x',[1.85,-.6,0]);scyl('fact',0x9b5de5,.034,.32,'x',[HX+.27,-.56,0]);stubeP('fact',0xc9a9f0,[[HX+.15,-.42,-1.5],[HX+.15,-.56,0],[HX+.15,-.42,1.5]],.016);
+scyl('co2',0x2fa84f,.04,.22,'x',[.6,-.62,-.3]);const co2P=[[.71,-.62,-.3],[.9,-.6,-.1],[1,-.53,0]];stubeP('co2',0x2fa84f,co2P,.008);flow('hyd',co2P,0xb8ffb8,()=>S.co2&&H.g?1:0,1.2,4);
+sbox('arv',0xff9f1c,[.07,.07,.07],[-.05,YN-.32,-YE-.07]);
+/* brake reservoir and parking brake */
+scyl('bres',0xd9dde2,.045,.11,'y',[2.15,-.26,-.3]);sbox('bpark',0x4a5058,[.07,.05,.24],[1.76,-.5,-.32]);
+const pkh=new THREE.Group();pkh.position.set(1.02,.3,-.55);SYS.add(pkh);scyl('bpark',0xb9c0c7,.008,.16,'x',[.06,0,0],pkh);reg('bpark',at(mk(new THREE.SphereGeometry(.028,14,10),pm('bpark',0x15171a)),[-.03,0,0]),pkh);
+/* cockpit controls */
+sbox('ectl',0x2a2e33,[.14,.22,.34],[1.02,.1,0]);
+const LEV=[];['thr','prp','mix'].forEach((k,i)=>[-1,1].forEach(s=>{const g=new THREE.Group();g.position.set(1.02,.2,(i-1)*.1+s*.022);SYS.add(g);scyl('ectl',0xb9c0c7,.008,.2,'y',[0,.1,0],g);reg('ectl',at(mk(new THREE.SphereGeometry(.026,14,10),pm('ectl',[0x15171a,0x3b82f6,0xe5484d][i])),[0,.2,0]),g);LEV.push({g,k,left:s<0,v:1});}));
+const yokes=[-1,1].map(s=>{const g=new THREE.Group();g.position.set(.72,.22,s*.32);SYS.add(g);scyl('yoke',0x4a5058,.014,.5,'x',[.25,0,0],g);const w=reg('yoke',mk(new THREE.TorusGeometry(.14,.017,10,28,PI*1.3),pm('yoke',0x15171a)),g);w.rotation.set(0,PI/2,-207*D);return g;});
+const PED=[];[-1,1].forEach(s=>[-1,1].forEach(d=>{const g=new THREE.Group();g.position.set(1.5,-.48,s*.32+d*.09);SYS.add(g);sbox('ped',s<0?0x6b7178:0x4a5058,[.03,.13,.09],[0,.065,0],g);PED.push({g,d,s});}));
+[...PARTS.mag.mats].forEach(m=>{m.transparent=true;});{const fw=PARTS.mount.c[0x3a3f45];fw.transparent=true;fw.opacity=.25;fw.depthWrite=false;}
+const SUBCAM={ctl:[[7,4,9],[-.5,-.2,0]],eng:[[3.3,.6,4.6],[.9,-.25,1.95]],prop:[[2.25,.5,4.25],[1.5,0,1.95]],hyd:[[4.5,4.5,-7.5],[.2,-.4,-.6]],brk:[[4.6,.8,-6],[.8,-.6,-1]]};
+hooks.sub=()=>{const c=SUBCAM[S.sub];camTo=new THREE.Vector3(...c[0]);tgtTo=new THREE.Vector3(...c[1]);};
+hooks.look=()=>{const sy=mode==='sys';SYS.visible=sy;for(const id in PARTS){const p=PARTS[id],t=TP[id],v=!sy||!t||!t.sub||t.sub.includes(S.sub);p.mats.forEach(m=>{m.emissiveIntensity=sy&&sel&&sel.id===id?.55:0;});p.objs.forEach(o=>{if(o.userData.int)o.visible=v;});}
+ const x=sy&&S.skin==='x';SKIN.forEach(m=>{m.transparent=x;m.opacity=x?.1:1;m.depthWrite=!x;m.needsUpdate=true;});};
+hooks.focus=()=>{if(!sel)return;if(sel.cam){camTo=new THREE.Vector3(...sel.cam[0]);tgtTo=new THREE.Vector3(...sel.cam[1]);return;}if(mode!=='sys'||!PARTS[sel.id])return;P.updateMatrixWorld(true);const b=new THREE.Box3(),w=new THREE.Vector3();
+ let os=PARTS[sel.id].objs;if(S.sub==='eng'||S.sub==='prop'){const r=os.filter(o=>o.getWorldPosition(w).z>.4);if(r.length)os=r;}os.forEach(o=>b.expandByObject(o));if(b.isEmpty())return;
+ const c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length(),dir=new THREE.Vector3(.9,.5,c.z<-.2?-1.2:1.2).normalize();camTo=c.clone().add(dir.multiplyScalar(clamp(r*1.9,2.2,14)));tgtTo=c;};
+{const ray=new THREE.Raycaster(),cv=R.domElement;let dn=null;cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];});
+ cv.addEventListener('pointerup',e=>{if(mode!=='sys'||!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>7)return;const b=cv.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);
+  const h=ray.intersectObjects(PICK,false)[0],id=h&&h.object.userData.part;if(id&&TP[id]&&sel!==TP[id])pick(id);});}
+/* airflow streaks */
+const SG=new THREE.Group();scene.add(SG);const sgeo=new THREE.BoxGeometry(1,.012,.012),smat=basic(0xffffff,{transparent:true,opacity:.42});
+const streaks=[];for(let i=0;i<90;i++){const m=new THREE.Mesh(sgeo,smat);m.position.set(Math.random()*20-11,Math.random()*5.5-2.5,Math.random()*18-9);m.userData.k=.7+Math.random()*.6;SG.add(m);streaks.push(m);}
+
+/* cameras */
+hooks.cam=()=>{const c=MODES[mode].cam;camTo=new THREE.Vector3(...c[0]);tgtTo=new THREE.Vector3(...c[1]);};
+const CAMS=[['Lesson view',null],['Top',[-.6,26,.02]],['Behind',[-21,4,0]],['Front',[20,2,.02]],['Side',[0,1.5,21]]];
+$('#cams').innerHTML=CAMS.map((c,i)=>`<button data-c="${i}">${c[0]}</button>`).join('');
+$('#cams').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=CAMS[b.dataset.c];if(!c[1])hooks.cam();else{camTo=new THREE.Vector3(...c[1]);tgtTo=new THREE.Vector3(-.6,0,0);}});
+R.domElement.addEventListener('pointerdown',()=>{camTo=tgtTo=null;});
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<520?44:32;cam.updateProjectionMatrix();}).observe(view);
+{const c=MODES[mode].cam;cam.position.set(...c[0]);oc.target.set(...c[1]);}
+$('#load').remove();
+
+H_add=()=>{H.n+=10;};
+{const zig=(x0,x1,y,n,h)=>{let d=`M${x0.toFixed(1)} ${y}`;for(let i=1;i<=n;i++)d+=`L${(x0+(x1-x0)*(i-.5)/n).toFixed(1)} ${y+(i%2?-h:h)}`;return d+`L${x1} ${y}`;},zigV=(y0,y1,x,n,h)=>{let d=`M${x} ${y0}`;for(let i=1;i<=n;i++)d+=`L${x+(i%2?-h:h)} ${(y0+(y1-y0)*(i-.5)/n).toFixed(1)}`;return d+`L${x} ${y1.toFixed(1)}`;};
+ const num=(n,x,y)=>`<g transform="translate(${x} ${y})"><circle r="8.5" fill="var(--blue)"/><text y="3.6" text-anchor="middle" style="fill:var(--bg);font-size:10px;font-weight:600">${n}</text></g>`;
+ const LEG=['Propeller lever: sets how hard the speeder spring presses down','Speeder spring','Flyweights: spun by the engine, they swing outward as RPM rises','Pilot valve: lifted by the flyweights, pushed down by the spring','Engine oil sump: the propeller works on engine oil','Governor gear pump: boosts engine oil to roughly 300 psi','Relief valve: returns the oil the propeller does not need to the pump inlet','Drain: oil pushed out of the hub goes back to the sump','Oil line through the hollow crankshaft to the hub','Oil chamber: pressure drives the blades toward low pitch','Piston: joined to both blades by a rod, fork and pins','Spring and nitrogen charge: drive the blades toward feather','Blade seen from the tip'];
+ $('#gv').innerHTML=`<h3>Inside the governor and hub</h3>${rng('pl','Propeller lever',0,1,.01,'Feather','High RPM')}${rng('thr','Throttle',0,1,.01,'Idle','Full')}<p id="gvst" style="margin:0;font-weight:600"></p><svg class="gv" viewBox="0 0 404 412" role="img" aria-label="Oil flow through the propeller governor and hub">
+ <text x="170" y="16" text-anchor="middle" style="font-size:13px;font-weight:600">Governor, on the engine</text>
+ <path class="o" d="M80 26H358a10 10 0 0 1 10 10V176a10 10 0 0 1-10 10H280V216a10 10 0 0 1-10 10H80a10 10 0 0 1-10-10V36a10 10 0 0 1 10-10Z"/>
+ <rect x="288" y="200" width="110" height="28" rx="4" fill="#ff9f1c" opacity=".35"/><rect class="o" x="288" y="200" width="110" height="28" rx="4"/><text x="352" y="218" text-anchor="middle">Engine oil sump</text>
+ <rect id="gvtop" x="148" width="44" height="7" rx="2" fill="#3b82f6"/><path id="gvsp" class="o" stroke-width="2"/>
+ <rect id="gvred" x="159" width="22" fill="#e5484d" opacity=".8"/><rect id="gvblu" x="159" width="22" height="24" fill="#3b82f6" opacity=".5"/>
+ <g id="gvv"><path class="o" stroke-width="3" d="M170 103V198"/><rect class="st" x="146" y="100" width="48" height="6" rx="2"/><rect class="st" x="159" y="150" width="22" height="12"/><rect class="st" x="159" y="186" width="22" height="12"/></g>
+ <path class="o" stroke-width="2" d="M158 128V153M158 159V214M182 128V137M182 143V173M182 179V214"/>
+ <path class="o" d="M112 110H128M212 110H228" stroke-width="5"/>
+ <g id="gvwl"><path class="o" stroke-width="4" d="M0 0V-40M0 0H20"/><circle class="st" cy="-42" r="11"/></g><g id="gvwr"><path class="o" stroke-width="4" d="M0 0V-40M0 0H-20"/><circle class="st" cy="-42" r="11"/></g>
+ <path id="gvsup" d="M384 200V140H350" stroke="#ff9f1c" stroke-width="6" fill="none"/><path id="gvhp" d="M318 140H182" stroke="#e5484d" stroke-width="6" fill="none"/>
+ <path id="gvrel" d="M300 140V98H366V140" stroke="#e5484d" stroke-width="4" fill="none" opacity=".75"/><path d="M182 176H300V200" stroke="#3b82f6" stroke-width="6" fill="none" opacity=".7"/>
+ <path id="gvln" d="M158 156H30V292H40" stroke-width="6" fill="none"/>
+ <path id="gvdsup" d="M384 200V140H350" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 11" fill="none"/><path id="gvdhp" d="M318 140H182" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 11" fill="none"/><path id="gvdrel" d="M300 140V98H366V140" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 11" fill="none"/><path id="gvddr" d="M182 176H300V200" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 11" fill="none"/><path id="gvdln" d="M158 156H30V292H40" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="0.1 11" fill="none"/>
+ <rect x="318" y="114" width="32" height="52" rx="4" fill="var(--bg)" class="o" style="fill:var(--bg)"/>
+ <circle id="gvg1" cx="334" cy="129" r="9" fill="none" stroke="var(--ink)" stroke-width="5" stroke-dasharray="3.6 3.47"/><circle id="gvg2" cx="334" cy="151" r="9" fill="none" stroke="var(--ink)" stroke-width="5" stroke-dasharray="3.6 3.47"/>
+ <circle cx="333" cy="98" r="5" fill="#f2c230" stroke="var(--ink)"/><path class="o" d="M338 98l4-4 4 8 4-8 4 8 3-4"/>
+ <text id="gvps" x="250" y="133" text-anchor="middle" style="font-weight:600"></text>
+ <text id="gvfl" x="40" y="250" style="font-size:12px;font-weight:600"></text>
+ <rect id="gvoil" x="40" y="262" height="60" fill="#e5484d" opacity=".8"/><rect id="gvn2" y="262" height="60" fill="#f2c230" opacity=".45"/><path id="gvhs" class="o" stroke-width="2"/>
+ <rect class="o" x="40" y="262" width="270" height="60" rx="5" stroke-width="2"/><rect id="gvpis" class="st" y="262" width="10" height="60"/>
+ <text x="352" y="288" text-anchor="middle" style="font-size:12px;font-weight:600">Propeller</text><text x="352" y="303" text-anchor="middle" style="font-size:12px;font-weight:600">hub</text>
+ <path d="M70 384H250" stroke="var(--mut)" stroke-dasharray="5 4"/><g transform="translate(160 384)"><ellipse id="gvbl" rx="50" ry="9" fill="var(--ink)"/></g>
+ <text x="254" y="380" style="font-size:9.5px;fill:var(--mut)">plane of</text><text x="254" y="391" style="font-size:9.5px;fill:var(--mut)">rotation</text><text id="gvba" x="160" y="360" text-anchor="middle" style="font-size:12px;font-weight:600"></text>
+ ${num(1,206,48)}${num(2,196,82)}${num(3,88,44)}${num(4,198,206)}${num(5,298,214)}${num(6,360,158)}${num(7,333,80)}${num(8,240,193)}${num(9,18,224)}${num(10,54,336)}${num(11,170,336)}${num(12,296,336)}${num(13,90,402)}</svg>
+ <ol style="margin:0;padding-left:22px;font-size:14px">${LEG.map(x=>`<li style="margin-bottom:3px">${x}</li>`).join('')}</ol><button class="btn" id="gvbig">Enlarge the diagram</button>`;
+ $('#gv').addEventListener('click',e=>{if(e.target.id==='gvbig'){const b=$('#gv').classList.toggle('big');e.target.textContent=b?'Shrink the diagram':'Enlarge the diagram';}});
+ const TX={on:'On speed. Flyweight force equals spring force. The pilot valve covers the port, the oil in the hub is trapped and the blade angle holds. The pump keeps turning and its oil goes round through the relief valve.',
+  over:'Overspeed. The flyweights swing outward and lift the pilot valve. The port opens to drain: the spring and nitrogen charge squeeze oil out of the hub, back through the crankshaft and governor to the sump. As the piston moves, the blades go to a higher angle, the bigger bite slows the engine, and RPM comes back to the number you set.',
+  under:'Underspeed. The spring overpowers the slower flyweights and pushes the pilot valve down. The port opens to the pump: boosted oil flows through the crankshaft into the hub and drives the blades to a lower angle, the load comes off the engine, and RPM rises back to the number you set.',
+  stop:'On the low-pitch stop. The blades are as fine as they can go and RPM is still below what you selected, so the governor has nothing left to give. The propeller behaves like a fixed-pitch one and RPM follows the throttle. This is normal at low power, such as a run-up or on final.',
+  fth:'Feathering. With the lever fully aft, or oil pressure lost, the oil leaves the hub. The spring and nitrogen charge push the piston all the way and the blades go edge-on to the airflow. The propeller stops and its drag almost disappears.'};
+ let off=0;const O={sup:0,rel:0,dr:0,ln:0};gvUpd=()=>{const v=G.valve,dy=-8*v,a=Math.asin(clamp((4-dy)/20,-1,1))/D,top=58-S.pl*14,px=50+(1-(G.beta-14)/70)*170;
+  $('#gvv').setAttribute('transform',`translate(0 ${dy.toFixed(1)})`);$('#gvred').setAttribute('y',128);$('#gvred').setAttribute('height',(22+dy).toFixed(1));$('#gvblu').setAttribute('y',(162+dy).toFixed(1));
+  $('#gvwl').setAttribute('transform',`translate(128 110) rotate(${(-a).toFixed(1)})`);$('#gvwr').setAttribute('transform',`translate(212 110) rotate(${a.toFixed(1)})`);
+  $('#gvtop').setAttribute('y',(top-7).toFixed(1));$('#gvsp').setAttribute('d',zigV(top,100+dy,170,8,13));
+  const q=G.q<-.5?1:G.q>.5?-1:0,sup=G.sup,rl=sup&&q<1?1:0,dr=q<0?1:0;off+=1;O.sup-=sup*1.1;O.rel-=rl*1.1;O.dr-=dr*1.3;O.ln-=q*1.3;
+  $('#gvln').setAttribute('stroke',q>0?'#e5484d':q<0?'#3b82f6':'#9aa3ad');[['sup',sup],['hp',sup],['rel',rl],['dr',dr],['ln',q]].forEach(([k,on])=>{const e=$('#gvd'+k);e.style.display=on?'':'none';e.setAttribute('stroke-dashoffset',O[k==='hp'?'sup':k].toFixed(1));});
+  $('#gvsup').setAttribute('opacity',sup?1:.3);$('#gvhp').setAttribute('opacity',sup?1:.3);$('#gvg1').setAttribute('stroke-dashoffset',(sup?O.sup:0).toFixed(1));$('#gvg2').setAttribute('stroke-dashoffset',(sup?-O.sup:0).toFixed(1));
+  const fl=q>0?'Oil flowing INTO the hub':q<0?'Oil flowing OUT of the hub':G.state==='stop'?'Port open, piston on its stop':G.state==='fth'?'Hub drained: feathered':'Oil trapped: angle holds';if($('#gvfl').textContent!==fl){$('#gvfl').textContent=fl;$('#gvfl').style.fill=q>0?'#e5484d':q<0?'#3b82f6':'';$('#gvps').textContent=sup?'about 300 psi':'no pressure';}
+  if($('#gvps').textContent!==(sup?'about 300 psi':'no pressure'))$('#gvps').textContent=sup?'about 300 psi':'no pressure';
+  $('#gvoil').setAttribute('width',(px-40).toFixed(1));$('#gvn2').setAttribute('x',(px+10).toFixed(1));$('#gvn2').setAttribute('width',(300-px).toFixed(1));$('#gvpis').setAttribute('x',px.toFixed(1));$('#gvhs').setAttribute('d',zig(px+10,308,292,9,16));
+  $('#gvbl').setAttribute('transform',`rotate(${(-G.beta).toFixed(1)})`);$('#gvba').textContent=`Blade angle ${Math.round(G.beta)}°, ${Math.round(G.rpm/10)*10} RPM`;
+  const el=$('#gvst');if(el.dataset.s!==G.state){el.dataset.s=G.state;el.textContent=TX[G.state];}};}
+const A={dep:0,roll:0,yaw:0,pit:0,rud:0,ail:0,flap:0,gear:1,gam:0},clk=new THREE.Clock(),v3=new THREE.Vector3();let t=0;
+function frame(){
+ const dt=Math.min(clk.getDelta(),.05);t+=dt;const sy=mode==='sys';
+ if(mode==='comb'&&sel&&sel.anim&&S.play){animT+=dt;Object.assign(S,CERT);const c=sel.anim(animT);accum+=dt;if(accum>.09){accum=0;refresh();$('#cap').textContent=`${c}  ·  Vmc ${Math.round(DV.vm)} mph`;}}
+ const k=Math.min(1,dt*5),d=DV,side=d.side,crit=mode==='crit',un=d.un&&!sy;
+ A.dep+=((un?1:0)-A.dep)*Math.min(1,dt*(un?.8:4));
+ const hold=d.one&&!d.un&&!sy,bank=crit?0:S.bank;
+ const rollT=hold?side*bank*D:0,yawT=hold?-side*d.slip*D*(crit?0:2):0;
+ const gam=mode==='perf'?clamp(Math.atan2(d.roc.v,S.ias*88)*5,-.35,.35):0;A.gam+=(gam-A.gam)*k;
+ const pitT=sy?0:(crit?S.aoa*13:clamp(5*(CFG.vyse/S.ias)**2-3,-2,11))*D+A.gam;
+ A.roll+=(rollT-A.roll)*k;A.yaw+=(yawT-A.yaw)*k;A.pit+=(pitT-A.pit)*k;
+ P.rotation.x=A.roll-side*.6*A.dep;P.rotation.y=A.yaw+side*.65*A.dep;P.rotation.z=A.pit-.22*A.dep;P.position.y=Math.sin(t*.8)*.04;
+ /* control surfaces */
+ const rudT=sy?S.my:d.one?(d.un&&!d.off?1:d.rud)*side:0;A.rud+=(rudT-A.rud)*k;rudder.rotation.z=A.rud*27*D;
+ const ailT=sy?S.mr:hold?side*clamp(.2*d.rud+bank/5*.3,-1,1):d.un&&!d.off?side:0;A.ail+=(ailT-A.ail)*k;wings[0].ail.rotation.z=-A.ail*18*D;wings[1].ail.rotation.z=A.ail*16*D;
+ if(!sy)A.flap+=(S.flap*24*D-A.flap)*k;wings.forEach(w=>{w.fi.rotation.z=w.fo.rotation.z=A.flap;});
+ A.el=(A.el||0)+((sy?S.mp*25:clamp(A.pit/D-2,-4,10)*1.2)-(A.el||0))*k;elevs.forEach(e=>{e.rotation.z=-A.el*D;});
+ if(!sy)A.gear+=((S.gear?0:1)-A.gear)*Math.min(1,dt*1.6);legs.forEach(l=>{l.rotation.z=-A.gear*1.5;});
+ /* propellers: index 0 is the right engine, 1 the left */
+ const pw=S.thr*powAlt(S.da),dv=crit?.1+.32*S.aoa:.14;
+ props.forEach((p,i)=>{const dead=!sy&&((S.fail==='R'&&!i)||(S.fail==='L'&&i)),fx=dead&&S.prop==='fx',z=(i?-1:1)*YE;
+  if(sy){const off=i&&S.sub==='hyd'&&S.leng==='stop';p.rpm+=((off||S.frz&&S.sub==='prop'?0:G.rpm/2700*(S.sub==='prop'?1.6:24))-p.rpm)*Math.min(1,dt*3);p.fe+=((off?1:(G.beta-20)/62)-p.fe)*Math.min(1,dt*4);}else{p.rpm+=((dead?(fx?0:1.6):7+17*S.thr)-p.rpm)*Math.min(1,dt*(dead?1.5:4));p.fe+=((fx?1:0)-p.fe)*Math.min(1,dt*2);}
+  p.ang+=p.rpm*dt;p.g.rotation.x=p.ang;p.bl.forEach(b=>{b.rotation.y=p.fe*62*D;});p.disc.material.opacity=clamp((p.rpm-7)/16,0,1)*.3;
+  AR.thr[i].set([XP+.3,YN,z+dv],[1,0,0],dead?0:.5+2*pw,'Thrust');
+  if(dead){const L=fx?.45:clamp(1.4*(S.ias/CFG.vyse)**2,.6,2.4);AR.drag.set([XP+.35+L,YN,z],[-1,0,0],L,fx?'Feathered: little drag':'Windmilling drag');deadTag.tip.set(XP,YN+1.05,z);}
+  halves[i].visible=!dead;
+  const br=bars[i],show=crit&&!dead&&(S.fac==='pf'||S.fac==='as'),zt=z+dv*(S.fac==='as'?1.6:1),bx=S.fac==='as'?-.3:XP+.3;
+  br.b.visible=br.t.on=show;if(show){br.b.position.set(bx,.95,zt/2);br.b.scale.z=Math.abs(zt);br.t.tip.set(bx,1.05,zt/2);const tx=i?'Left engine: shorter arm':'Right engine: longer arm';if(br.t.el.textContent!==tx)br.t.el.textContent=tx;}
+  AR.sl[i].set([-.3,YN+.3,z+dv*1.6],[0,1,0],crit&&S.fac==='as'&&!dead?1.5:0,'Extra lift');});
+ if(!d.one)AR.drag.set([0,0,0],[1,0,0],0,'');deadTag.on=d.one&&!crit;if(deadTag.on&&deadTag.el.textContent!=='Failed engine')deadTag.el.textContent='Failed engine';
+ const cgx=.32-.42*S.cg;cgBall.position.set(cgx,1.02,0);cgTag.tip.set(cgx,1.12,0);cgTag.on=cgBall.visible=mode==='vmc';
+ AR.rud.set([-5.35,1,0],[0,0,-Math.sign(A.rud)||1],Math.abs(A.rud)*1.9,'Rudder force');
+ AR.lift.set([cgx,1.05,0],[0,0,side*Math.sign(bank)||1],hold&&!crit?Math.abs(bank)/5*1.2*S.wt/CFG.wmin:0,'Sideways part of lift');
+ yawA.visible=yawTag.on=A.dep>.08;yawA.scale.z=-side;yawTag.tip.set(1.9,1.5,-side*.9);
+ const ab=!sy&&((mode==='vmc'&&sel&&sel.id==='cg')||(mode==='comb'&&sel&&sel.id==='cA'));armBar.visible=armTag.on=ab;if(ab){armBar.position.set((cgx-5.15)/2,1.02,0);armBar.scale.x=cgx+5.15;armTag.tip.set((cgx-5.15)/2,1.12,0);}
+ if(mode==='comb')cgTag.on=cgBall.visible=true;
+ FLOW.forEach(f=>{const v=sy&&S.sub===f.sub?f.on():0;f.bd.forEach((m,i)=>{m.visible=!!v;if(v)m.position.copy(f.cv.getPoint((((t*f.sp*Math.sign(v)+i/f.bd.length)%1)+1)%1));});});
+ if(sy){ARR.forEach(a=>{a.g.visible=a.on=false;});tags.forEach(a=>{a.on=false;});yawA.visible=cgBall.visible=false;
+  /* propeller governor */
+  const run=S.mag!=='off',pf=run?S.thr*(S.carb?.8:1)*(S.mag==='both'?1:.95):0,selR=1800+900*S.pl,fth=S.pl<.04||S.oilp==='lost';
+  const rn=3375*Math.sqrt(.3+.7*pf)*(run?1:.35)*(1+.25*(S.ias-100)/100)*Math.max(0,1-(G.beta-14)/32);
+  G.rpm+=(rn-G.rpm)*Math.min(1,dt*2.5);G.valve=fth?1:clamp((G.rpm-selR)/120,-1,1);const b0=G.beta;G.beta=clamp(G.beta+(fth?12:G.valve*4)*dt,14,fth?84:32);G.sel=selR;G.fth=fth;G.q=dt>0?(G.beta-b0)/dt:0;G.sup=S.oilp!=='lost'&&G.rpm>150?1:0;
+  GOVS.forEach(o=>{const v=G.valve,a=.25+.32*(fth?clamp((G.rpm-1800)/120,-1,1):v),dv=.046*(Math.sin(.25+.32*v)-Math.sin(.25)),w=props[o.i].rpm,h=.051-dv,sy2=.19-.045*S.pl;
+   o.rot.rotation.y+=w*2*dt;o.fw.forEach(q=>{q.f.rotation.z=-q.d*a;});o.pv.position.y=dv;o.red.scale.y=h;o.red.position.y=-.03-h/2;o.red.visible=o.land.visible&&!!G.sup;o.st.position.y=sy2;
+   o.sr.forEach((r,i)=>{r.position.y=.068+dv+(sy2-.068-dv)*(i+.5)/6;});o.lev.rotation.z=(S.pl-.5)*.7;o.gears.forEach(g=>{g.g.rotation.z+=g.dir*w*3*dt*G.sup;});o.lm.color.setHex(G.q<-.5?0xe5484d:G.q>.5?0x3b82f6:0x9aa3ad);});
+  G.state=fth?'fth':G.beta<=14.01&&G.valve<-.08?'stop':G.valve>.08?'over':G.valve<-.08?'under':'on';
+  props.forEach(p=>{const h=p.hub,xf=-.055*Math.sin(p.fe*62*D),xp=.2+xf,lo=Math.max(.004,xp-.108),ln=.303-xp;h.pg.position.x=xf;h.oil.scale.y=lo;h.oil.position.x=.1+lo/2;h.n2.scale.y=ln;h.n2.position.x=xp+.008+ln/2;h.rings.forEach((r,i)=>{r.position.x=xp+.012+(ln-.01)*(i+.5)/7;});});
+  yokes.forEach(g=>{g.rotation.x=A.ail*1.2;g.position.x=.72-A.el/25*.12;});
+  PED.forEach(q=>{q.g.position.x=1.5+q.d*A.rud*.07;q.g.rotation.z=q.s<0?-(S.park?1:q.d<0?S.bl:S.br)*.4:0;});
+  LEV.forEach(l=>{const v=l.k==='thr'?S.thr:l.k==='prp'?S.pl:1;l.v+=(v-l.v)*k;l.g.rotation.z=.5-l.v;});
+  /* hydraulics: gear first, then flaps; no pump pressure unless the left engine is turning */
+  const press=S.leng==='run',gT=S.co2?0:S.gear?0:1,fT=S.flap*24*D,stG=r=>{const q=clamp(gT-A.gear,-r,r);A.gear+=q;return q;},stF=r=>{const q=clamp(fT-A.flap,-r,r);A.flap+=q;return q;};
+  H.g=H.f=0;if(S.co2&&A.gear>0)H.g=stG(dt*.8);else if(press){H.g=stG(dt*.35);if(!H.g)H.f=stF(dt*.3);}
+  else if(H.n>0){H.g=stG(dt*.35);if(H.g)H.n-=Math.abs(H.g)*40;else{H.f=stF(dt*.3);if(H.f)H.n-=Math.abs(H.f)/(48*D)*15;else H.n=0;}}
+  H.left=Math.ceil(Math.abs(gT-A.gear)*40+Math.abs(fT-A.flap)/(48*D)*15);
+  HSEL[0].rotation.z=S.gear?-.5:.5;HSEL[1].rotation.z=.5-S.flap*.5;hand.position.y=-.22+(H.n>0?Math.abs(Math.sin(t*9))*.07:0);
+  CAL.forEach(c=>{const b=S.park?1:c.s<0?S.bl:S.br;c.m.color.setRGB(.48+.52*b,.12+.2*b,.12);});pkh.position.x=1.02-(S.park?.06:0);
+  PARTS.mag.c[0x2fa84f].opacity=S.mag==='both'||S.mag==='l'?1:.2;PARTS.mag.c[0x3b82f6].opacity=S.mag==='both'||S.mag==='r'?1:.2;
+  accum+=dt;if(accum>.1){accum=0;const r10=Math.round(G.rpm/10)*10,ST={on:'on speed',over:'overspeed: pitch increasing',under:'underspeed: pitch decreasing',stop:'on the low-pitch stop',fth:'feathering'};
+   $('#cap').textContent=S.sub==='ctl'?'Cables carry every yoke and pedal input: no power needed':S.sub==='eng'?`${r10.toLocaleString()} RPM · ${S.mag==='off'?'magnetos off: no spark':S.mag==='both'?'both magnetos':'one magneto: small RPM drop'}${S.carb?' · carb heat on: about 20% less power':''}`:
+    S.sub==='prop'?`${r10.toLocaleString()} RPM, ${Math.round(selR/10)*10} selected · blade angle ${Math.round(G.beta)}° · ${G.state==='fth'&&G.beta>83.5?'feathered':ST[G.state]}`:
+    S.sub==='hyd'?(S.co2?'CO2 used: gear blown down, and it cannot be retracted':press?`Left engine turning: pump supplies about 1,150 psi${H.g?' · gear moving':H.f?' · flaps moving':''}`:`Left engine stopped: no pump pressure${H.left?` · hand pump, about ${H.left} strokes to go`:''}`):
+    S.park?'Parking brake set: pressure trapped in both lines':S.bl||S.br?'Toe pressure pushes fluid to that wheel only':'Press a toe brake: left and right are separate';
+   }if(S.sub==='prop')gvUpd();}
+ else{CAL.forEach(c=>c.m.color.setHex(0x7a1f1f));}
+ SG.visible=!sy;
+ for(const f in CR)CR[f].visible=crit&&S.fac===f;descTag.on=CR.pf.visible&&S.fail!=='R';ssTag.on=CR.ss.visible;tqTag.on=CR.tq.visible;
+ if(CR.ss.visible)helix.forEach(h=>h.beads.forEach((b,i)=>b.position.copy(h.cv.getPoint((t*.25+i/10)%1))));
+ /* airflow */
+ SG.rotation.z=A.gam*.999;const sp=5+S.ias*.13;streaks.forEach(m=>{m.position.x-=sp*m.userData.k*dt;if(m.position.x<-11)m.position.x+=20;});
+ if(camTo){cam.position.lerp(camTo,.07);oc.target.lerp(tgtTo,.07);if(cam.position.distanceTo(camTo)<.05)camTo=tgtTo=null;}
+ oc.update();R.render(scene,cam);
+ const w=view.clientWidth,h=view.clientHeight;STG.forEach(a=>{if(!sy||S.sub!=='prop'||!a.obj.visible){a.el.hidden=true;return;}a.obj.getWorldPosition(v3);v3.y+=a.dy;v3.x+=a.dx;v3.project(cam);a.el.hidden=v3.z>1;a.el.style.transform=`translate(-50%,-50%) translate(${((v3.x+1)/2*w).toFixed(1)}px,${((1-v3.y)/2*h).toFixed(1)}px)`;});
+ tags.forEach(a=>{if(!a.on){a.el.hidden=true;return;}v3.copy(a.tip);P.localToWorld(v3);v3.project(cam);if(v3.z>1){a.el.hidden=true;return;}a.el.hidden=false;a.el.style.transform=`translate(-50%,-130%) translate(${((v3.x+1)/2*w).toFixed(1)}px,${((1-v3.y)/2*h).toFixed(1)}px)`;});
+ requestAnimationFrame(frame);}
+frame();
+window.__apache={S,A,DV:()=>DV,P,cam};
+}
+setMode('fail');
+try{init3D();}catch(e){console.error(e);$('#load').textContent='The 3D model could not start in this browser. The controls and numbers still work.';}
+}
+</script>
+</body>
+</html>
