@@ -321,7 +321,7 @@ function ctl(){ctlEl.innerHTML=CTL[mode].map(c=>typeof c==='string'?U[c]():c()).
 const tOK=t=>t[2].includes(mode)&&(mode!=='sys'||t[4].sub.includes(S.sub));
 function chips(){$('#chips').innerHTML=TOPICS.filter(tOK).map(t=>`<button data-p="${t[0]}" aria-pressed="${sel===TP[t[0]]}">${t[1]}</button>`).join('');}
 function info(){const M=MODES[mode],el=$('#info');el.classList.toggle('sel',!!sel);
- if(mode==='sys'&&!sel){const b=SUBS[S.sub];el.innerHTML=`<h2>${b.t}</h2><p>${b.d}</p><h3>Remember</h3><ul>${M.tips.map(x=>`<li>${x}</li>`).join('')}</ul>`;return;}
+ if(mode==='sys'&&!sel){const b=SUBS[S.sub];el.innerHTML=`${S.sub==='cab'?'':`<h2>${b.t}</h2><p>${b.d}</p>`}<h3>Remember</h3><ul>${M.tips.map(x=>`<li>${x}</li>`).join('')}</ul>`;return;}
  el.innerHTML=sel?`<h2>${sel.n}</h2><p>${typeof sel.d==='function'?sel.d():sel.d}</p>`:`<h2>${M.t}</h2><p>${M.d}</p><h3>Remember</h3><ul>${M.tips.map(x=>`<li>${x}</li>`).join('')}</ul>`;}
 function sync(){const ctlEl=$('.panel');ctlEl.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(S[b.parentNode.dataset.k])===b.dataset.v));
  ctlEl.querySelectorAll('[data-r]').forEach(i=>{i.value=S[i.dataset.r];});ctlEl.querySelectorAll('[data-o]').forEach(o=>{o.textContent=FMT[o.dataset.o](S[o.dataset.o]);});}
