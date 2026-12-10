@@ -645,9 +645,9 @@ function rbox(w,h,d){const b=Math.min(w,h,d)*.2,w1=w-2*b,h1=h-2*b,r=Math.min(w1,
  const g=new THREE.ExtrudeGeometry(sh,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:5});g.translate(0,0,-(d-2*b)/2);return g;}
 const LINES=[],BG2=new THREE.SphereGeometry(.017,16,12);
 /* 7x19 steel cable: helical strands, drawn once and tinted per system; it scrolls when the cable runs */
-const CBT=(()=>{const c=cvs(64,128),x=c.getContext('2d');x.fillStyle='#5d636a';x.fillRect(0,0,64,128);
+const BND=(()=>{const c=cvs(16,128),x=c.getContext('2d');x.fillStyle='#8a8a8a';x.fillRect(0,0,16,128);x.fillStyle='#202020';x.fillRect(0,0,16,26);x.fillStyle='#ffffff';x.fillRect(0,26,16,8);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;})(),CBT=(()=>{const c=cvs(64,128),x=c.getContext('2d');x.fillStyle='#5d636a';x.fillRect(0,0,64,128);
  for(let k=-1;k<8;k++)for(let y=0;y<128;y++){const x0=((k*64/6+y*64/128)%64+64)%64,g=x.createLinearGradient(x0,0,x0+9,0);g.addColorStop(0,'#7c838a');g.addColorStop(.45,'#f2f5f8');g.addColorStop(1,'#7c838a');x.fillStyle=g;x.fillRect(x0,y,9,1);x.fillRect(x0-64,y,9,1);}
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})(),CBP=.05;const C={ail:0xe5484d,elev:0x3b82f6,rud:0x2fa84f,flap:0x9b5de5,trim:0xf2c230,fuel:0x2f9bff,wire:0xff9f1c,steel:0x9aa3ad,dark:0x2a2e33,alu:0xc9cfd6};
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})(),CBP=.05,BP=.1;const C={ail:0xe5484d,elev:0x3b82f6,rud:0x2fa84f,flap:0x9b5de5,trim:0xf2c230,fuel:0x2f9bff,wire:0xff9f1c,steel:0x9aa3ad,dark:0x2a2e33,alu:0xc9cfd6};
 const kit=(root,MAP={})=>{let CUR=null;const kid=id=>id==='pulley'||id==='turnb'?CUR:(MAP[id]||id);
  const kpm=(id,c,o)=>{id=kid(id);if(!o)return pm(id,c);const p=part(id),k=c+JSON.stringify(o);if(!p.c[k]){const oo=Object.assign({},o);if(oo.opacity){oo.transparent=true;oo.depthWrite=false;}p.c[k]=glow(std(c,.5,.3,oo));p.mats.push(p.c[k]);}return p.c[k];};
  const add=(id,mesh,par)=>{mesh.castShadow=mesh.receiveShadow=false;return reg(kid(id),mesh,par||root);};
@@ -667,20 +667,20 @@ function pulley(v0,v1,v2,par){const a=v0.clone().sub(v1).normalize(),b=v2.clone(
  for(let i=0;i<3;i++){const sp=box('pulley',0x30343a,[Rr*1.3,.0105,.006],[0,0,0],wh);sp.rotation.y=i*PI/3;}cyl('pulley',0xd4a017,.0035,.0115,'y',[Rr*.62,0,0],wh);
  cyl('pulley',0x30343a,.008,.032,'y',[0,0,0],g);box('pulley',0x6b7480,[.012,.004,.09],[0,.018,0],g);
  const rv=v1.clone().sub(g.position),tv=v2.clone().sub(v0).normalize();return{wh,k:Math.sign(rv.cross(tv).dot(ax))/Rr};}
-function line(id,c,pts,par,drive,o={}){CUR=kid(id);par=par||root;const cab=!!(o.pulleys&&drive),r=cab?(o.r||.008)*.5:o.r||.008,p=part(CUR);
- let ctx=null,cmat=null;if(cab){ctx=CBT.clone();ctx.needsUpdate=true;cmat=glow(std(c,.32,.6,{map:ctx}));p.mats.push(cmat);}
+function line(id,c,pts,par,drive,o={}){CUR=kid(id);par=par||root;const cab=!!(o.pulleys&&drive),tx=cab||!!(o.stripe&&drive),r=cab?(o.r||.008)*.5:o.r||.008,p=part(CUR);
+ let ctx=null,cmat=null;if(tx){ctx=(cab?CBT:BND).clone();ctx.needsUpdate=true;cmat=glow(std(c,.32,.6,{map:ctx}));p.mats.push(cmat);}
  if(o.smooth){const V0=pts.map(q=>new THREE.Vector3(...q)),D=[V0[0]],cp=new THREE.CurvePath(),fr=o.smooth===1?.07:o.smooth;let pv=V0[0];
   for(let i=1;i<V0.length-1;i++){const a=V0[i-1],b=V0[i],e=V0[i+1],d=Math.min(fr,a.distanceTo(b)*.45,b.distanceTo(e)*.45),p0=b.clone().add(a.clone().sub(b).setLength(d)),p1=b.clone().add(e.clone().sub(b).setLength(d)),q=new THREE.QuadraticBezierCurve3(p0,b,p1);cp.add(new THREE.LineCurve3(pv,p0));cp.add(q);pv=p1;for(let k=0;k<=8;k++)D.push(q.getPoint(k/8));}
   cp.add(new THREE.LineCurve3(pv,V0[V0.length-1]));D.push(V0[V0.length-1]);add(id,mk(new THREE.TubeGeometry(cp,D.length*4,r,16,false),kpm(id,c)),par);pts=D.map(q=>q.toArray());}
  const V=pts.map(q=>new THREE.Vector3(...q)),cum=[0];
- for(let i=1;i<V.length;i++){cum[i]=cum[i-1]+V[i].distanceTo(V[i-1]);if(cab){const m=add(id,rodM(pts[i-1],pts[i],r,cmat),par),uv=m.geometry.attributes.uv,sl=cum[i]-cum[i-1];for(let k=0;k<uv.count;k++)uv.setY(k,(cum[i-1]+uv.getY(k)*sl)/CBP);}
+ for(let i=1;i<V.length;i++){cum[i]=cum[i-1]+V[i].distanceTo(V[i-1]);if(tx){const m=add(id,rodM(pts[i-1],pts[i],r,cmat),par),uv=m.geometry.attributes.uv,sl=cum[i]-cum[i-1];for(let k=0;k<uv.count;k++)uv.setY(k,(cum[i-1]+uv.getY(k)*sl)/(cab?CBP:BP));if(!cab&&i<V.length-1)sph(id,c,r,pts[i],par);}
   else if(!o.smooth){rod(id,c,pts[i-1],pts[i],r,par);if(!o.pulleys&&i<V.length-1)sph(id,c,r,pts[i],par);}}
  const pul=[];if(o.pulleys)for(let i=1;i<V.length-1;i++){const q=pulley(V[i-1],V[i],V[i+1],par);if(q)pul.push(q);}
  if(o.tb){let bi=1;for(let i=2;i<V.length;i++)if(cum[i]-cum[i-1]>cum[bi]-cum[bi-1])bi=i;const sl=(cum[bi]-cum[bi-1])||1,a=V[bi-1].clone().lerp(V[bi],.36),b=V[bi-1].clone().lerp(V[bi],.36+Math.min(.3,.1/sl));if(a.distanceTo(b)>.01){rod('turnb',0xc9a227,a.toArray(),b.toArray(),cab?.0085:.015,par);[a,b].forEach(q=>sph('turnb',C.steel,cab?.007:.012,q.toArray(),par));}}
  if(!drive)return pts;const L=cum[cum.length-1],n=Math.max(1,Math.floor(L/.3)),beads=[],bk='b'+(o.bead||0xffffff);
  const bm=p.c[bk]||(p.c[bk]=new THREE.MeshBasicMaterial({color:o.bead||0xffffff}));
  for(let i=0;i<n;i++){beads.push(add(id,new THREE.Mesh(BG2,bm),par));beads[i].scale.setScalar(o.bs||(cab?.62:Math.min(1,r*1.2/.017)));}
- LINES.push({V,cum,L,n,beads,drive,flow:!!o.flow,shift:0,tex:ctx,pul});return pts;}
+ LINES.push({V,cum,L,n,beads,drive,flow:!!o.flow,shift:0,tex:ctx,pul,bp:cab?CBP:BP});return pts;}
  return{box,cyl,sph,rod,tube,cap,tor,nut,lathe,plate,line,add,pm:kpm};};
 /* antennas, as on the 172 model, and exterior lights */
 {const K=kit(P),V=q=>new THREE.Vector3(...q),top=x=>fT(x),bot=x=>fB(x),{box,tube}=K;
@@ -938,7 +938,7 @@ const actuator=(id,p,len,r,dir,gear,k)=>{const b=KS.lathe(id,PURP,[[0,-len/2-.01
  [1,-1].forEach(d=>{const pg=new THREE.Group();lg.add(pg);KB.box('bdisc',0xb08a4a,[.058,.07,.006],[-.068,-Lg+.028,0],pg);KB.box('bdisc',0x6b7480,[.062,.074,.003],[-.068,-Lg+.028,d*.0045],pg);PADS.push({pg,dz,d,s});});
  KB.line('bline',0xd62f2f,[[0,-.03,ib*.055],[0,-Lg+.36,ib*.055]],lg,null,{r:.006});KB.line('bline',0x1c1f23,[[0,-Lg+.36,ib*.055],[-.05,-Lg+.2,ib*.12],[-.11,-Lg+.1,dz+ib*.035]],lg,null,{r:.008,smooth:.03});
  stubeP('bres',0xd62f2f,[[2.15,-.3,-.3],[1.9,-.34,zc],[1.7,-.35,zc]],.007);});
-KS.line('elev',0x3b82f6,[[1.2,-.48,0],[0,-.65,0],[-2.5,-.42,0],[-4.8,.14,0],[-5.14,.3,0]],SYS,()=>(A.el||0)/25*.3,{r:.022});{const eb=KS.box('elev',0x8d96a0,[.12,.16,.014],[-2.5,-.44,.03],SYS,{roughness:.35,metalness:.8});KS.cyl('elev',0xd4a017,.014,.06,'z',[-2.5,-.5,.03]);stag('Elevator bellcrank',eb,-.12,0,'ctl');}[[1.2,-.48],[0,-.65],[-4.8,.14]].forEach(([x,y])=>{KS.box('elev',0x8d96a0,[.03,.13,.018],[x,y+.06,.03]);KS.cyl('elev',0xd4a017,.011,.05,'z',[x,y+.12,.03]);KS.cyl('elev',0xd4a017,.009,.05,'z',[x,y,.03]);});
+KS.line('elev',0x3b82f6,[[1.2,-.48,0],[0,-.65,0],[-2.5,-.42,0],[-4.8,.14,0],[-5.14,.3,0]],SYS,()=>(A.el||0)/25*.3,{r:.022,stripe:1,bs:1.5});{const eb=KS.box('elev',0x8d96a0,[.12,.16,.014],[-2.5,-.44,.03],SYS,{roughness:.35,metalness:.8});KS.cyl('elev',0xd4a017,.014,.06,'z',[-2.5,-.5,.03]);stag('Elevator bellcrank',eb,-.12,0,'ctl');}[[1.2,-.48],[0,-.65],[-4.8,.14]].forEach(([x,y])=>{KS.box('elev',0x8d96a0,[.03,.13,.018],[x,y+.06,.03]);KS.cyl('elev',0xd4a017,.011,.05,'z',[x,y+.12,.03]);KS.cyl('elev',0xd4a017,.009,.05,'z',[x,y,.03]);});
 /* propeller hub cutaway: turns with the propeller. Oil aft of the piston, spring and nitrogen ahead of it; the fork moves a pin on each blade butt */
 props.forEach((p,pi)=>{const g=p.g,tm=(c,o)=>{const m=glow(std(c,.4,.2,{transparent:true,opacity:o,depthWrite:false}));part('dome').mats.push(m);return m;},add=(m,par)=>reg('dome',m,par||g);
  const ST={roughness:.2,metalness:.95},AL={roughness:.42,metalness:.65},BR={roughness:.3,metalness:.9},M=(c,o)=>KS.pm('dome',c,o||AL),xc=(r,len,m,open)=>{const q=mk(new THREE.CylinderGeometry(r,r,len,40,1,!!open),m);q.rotation.z=PI/2;return q;};
@@ -1680,7 +1680,7 @@ function frame(){
   ACT.forEach(a=>{a.g.position.x=a.x0+a.dir*(a.gear?1-A.gear:A.flap/(48*D))*a.k;});HSEL[0].rotation.z=H.g>0?.5:H.g<0?-.5:0;HSEL[1].rotation.z=H.f>0?-.5:H.f<0?.5:0;HGN.rotation.x+=((-120+((H.g||H.f)?1150:0)/2000*240)*D-HGN.rotation.x)*Math.min(1,dt*5);hand.rotation.z=H.n>0?Math.sin(t*7)*.28:0;HEXT.position.x+=((H.n>0?-.1:0)-HEXT.position.x)*Math.min(1,dt*4);
   CHT+=((S.carb?1:0)-CHT)*Math.min(1,dt*5);{const th=(1-2*CHT)*.7086,hot=CHT>.5;ENG.forEach(e=>{const r=e.run();e.chv.rotation.x=th;e.chw.position.set(1.309,-.465-.05*Math.sin(th),.05*Math.cos(th));e.chC.beads.forEach(b=>b.scale.setScalar(r&&!hot?2:1e-4));e.chH.beads.forEach(b=>b.scale.setScalar(r&&hot?1.7:1e-4));});}
   PADS.forEach(q=>{const b=S.park?1:q.s<0?S.bl:S.br;q.pg.position.z=q.dz+q.d*(.0075+.008*(1-b));});MCY.forEach(q=>{q.g.position.y=-(S.park?1:q.s<0?S.bl:S.br)*.025;});
-  LINES.forEach(l=>{if(!l.beads[0].visible)return;const d=l.drive();l.shift=l.flow?l.shift+d*dt:d;if(l.tex){l.tex.offset.y=-l.shift/CBP;l.pul.forEach(q=>q.wh.rotation.y=q.k*l.shift);}const span=l.L/l.n;l.beads.forEach((b,i)=>{let s2=((i+.5)*span+l.shift)%l.L;if(s2<0)s2+=l.L;let q=1;while(q<l.cum.length-1&&l.cum[q]<s2)q++;b.position.lerpVectors(l.V[q-1],l.V[q],(s2-l.cum[q-1])/((l.cum[q]-l.cum[q-1])||1));});});
+  LINES.forEach(l=>{if(!l.beads[0].visible)return;const d=l.drive();l.shift=l.flow?l.shift+d*dt:d;if(l.tex){l.tex.offset.y=-l.shift/(l.bp||CBP);l.pul.forEach(q=>q.wh.rotation.y=q.k*l.shift);}const span=l.L/l.n;l.beads.forEach((b,i)=>{let s2=((i+.5)*span+l.shift)%l.L;if(s2<0)s2+=l.L;let q=1;while(q<l.cum.length-1&&l.cum[q]<s2)q++;b.position.lerpVectors(l.V[q-1],l.V[q],(s2-l.cum[q-1])/((l.cum[q]-l.cum[q-1])||1));});});
   CAL.forEach(c=>{const b=S.park?1:c.s<0?S.bl:S.br;c.m.color.setRGB(.48+.52*b,.12+.2*b,.12);});pkh.position.x=1.02-(S.park?.06:0);
   PARTS.mag.c[0x22c55e].opacity=S.mag==='both'||S.mag==='l'?1:.2;PARTS.mag.c[0x3b82f6].opacity=S.mag==='both'||S.mag==='r'?1:.2;
   accum+=dt;if(accum>.1){accum=0;const r10=Math.round(G.rpm/10)*10,ST={on:'on speed',over:'overspeed: pitch increasing',under:'underspeed: pitch decreasing',stop:'on the low-pitch stop',fth:'feathering'};
